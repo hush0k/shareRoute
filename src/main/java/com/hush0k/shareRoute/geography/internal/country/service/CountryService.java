@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.country.service;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.geography.internal.country.dto.response.CountryResponseDto;
 import com.hush0k.shareRoute.geography.internal.country.exceptions.CountryNotFoundException;
 import com.hush0k.shareRoute.geography.internal.country.mapper.CountryMapper;
@@ -21,7 +23,7 @@ public class CountryService {
     private final CountryMapper countryMapper;
 
     @Transactional(readOnly = true)
-    public CountryResponseDto getCountryById(Integer id) {
+    public CountryResponseDto getCountryById(UUID id) {
         return countryMapper.countryToCountryDto(countryRepository.findById(id).orElseThrow(
                 () -> {
                     log.warn("No country found with id {}", id);

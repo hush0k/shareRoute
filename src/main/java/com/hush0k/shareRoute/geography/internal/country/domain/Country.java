@@ -3,6 +3,8 @@ package com.hush0k.shareRoute.geography.internal.country.domain;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.UUID;
+
 @Entity
 @Table(name="country", schema = "geography")
 @Getter
@@ -14,17 +16,17 @@ import lombok.*;
 public class Country {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @EqualsAndHashCode.Include
-    Integer id;
+    private UUID id;
 
     @Column(name = "iso_code")
-    String isoCode;
+    private String isoCode;
 
     @Column(name = "phone_code")
-    String phoneCode;
+    private String phoneCode;
 
     @Column(name = "currency")
-    String currency;
+    private String currency;
 
 }

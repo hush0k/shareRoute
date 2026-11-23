@@ -15,6 +15,6 @@ public record UserBootstrapDto(
         String languageCode,
         LocalDate dateOfBirth,
         String description,
-        Integer countryId,
-        Integer cityId
+        UUID countryId,
+        UUID cityId
 ) {}

@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.cityTranslation.controller;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.geography.internal.cityTranslation.dto.response.CityTranslationResponseDto;
@@ -27,7 +29,7 @@ public class CityTranslationController {
     @ApiResponse(responseCode = "404", description = "Translation not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<CityTranslationResponseDto> getCityTranslation(
-            @PathVariable Integer cityId,
+            @PathVariable UUID cityId,
             @PathVariable String languageCode) {
         return ResponseEntity.ok(cityTranslationService.findByCityIdAndLanguageCode(cityId, languageCode));
     }
@@ -36,7 +38,7 @@ public class CityTranslationController {
     @Operation(summary = "Get city translations by language, optionally filtered by country")
     public ResponseEntity<PageResponse<CityTranslationResponseDto>> getCityTranslations(
             @RequestParam String language,
-            @RequestParam(required = false) Integer countryId,
+            @RequestParam(required = false) UUID countryId,
             Pageable pageable) {
         return ResponseEntity.ok(cityTranslationService.getCityTranslations(language, countryId, pageable));
     }

@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.achievement.domain;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.gamefication.internal.achievement.enums.ConditionType;
 import jakarta.persistence.*;
 import lombok.*;
@@ -19,7 +21,7 @@ import java.util.Map;
 public class AchievementCondition {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @EqualsAndHashCode.Include
     private Long id;
 

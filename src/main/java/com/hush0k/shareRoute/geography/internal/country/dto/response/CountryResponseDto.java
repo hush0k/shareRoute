@@ -1,7 +1,9 @@
 package com.hush0k.shareRoute.geography.internal.country.dto.response;
 
+import java.util.UUID;
+
 public record CountryResponseDto(
-        Integer id,
+        UUID id,
         String isoCode,
         String phoneCode,
         String currency

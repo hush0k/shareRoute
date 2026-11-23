@@ -17,6 +17,6 @@ public record UserRegisteredEvent(
         String lastName,
         LocalDate dateOfBirth,
         String description,
-        Integer countryId,
-        Integer cityId
+        UUID countryId,
+        UUID cityId
 ) {}

@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.city.service;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.geography.internal.city.dto.response.CityResponseDto;
 import com.hush0k.shareRoute.geography.internal.city.exceptions.CityNotFoundException;
 import com.hush0k.shareRoute.geography.internal.city.mapper.CityMapper;
@@ -23,7 +25,7 @@ public class CityService {
     private final CityMapper cityMapper;
 
     @Transactional(readOnly = true)
-    public CityResponseDto getCityById(Integer id) {
+    public CityResponseDto getCityById(UUID id) {
         return cityMapper.cityToCityDto(cityRepository.findById(id).orElseThrow(
                 () -> {
                     log.warn("No city found with id {}", id);
@@ -33,7 +35,7 @@ public class CityService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<CityResponseDto> getCities(Integer countryId, Pageable pageable) {
+    public PageResponse<CityResponseDto> getCities(UUID countryId, Pageable pageable) {
         Page<City> cities = countryId == null
                 ? cityRepository.findAll(pageable)
                 : cityRepository.findAllByCountryId(countryId, pageable);

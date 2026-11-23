@@ -63,7 +63,7 @@ public class AuthService {
             throw new UserWithNicknameAlreadyExists(nickname);
         }
 
-        Integer countryId = geographyLookup.resolveCountryId(dto.countryId(), dto.cityId());
+        UUID countryId = geographyLookup.resolveCountryId(dto.countryId(), dto.cityId());
 
         String hashedPassword = passwordEncoder.encode(dto.password());
         UUID userId = UUID.randomUUID();

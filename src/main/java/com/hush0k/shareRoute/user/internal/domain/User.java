@@ -44,15 +44,15 @@ public class User {
 
     @Column(name="country_id")
     @Builder.Default
-    private Integer countryId  = null;
+    private UUID countryId  = null;
 
     @Column(name="city_id")
     @Builder.Default
-    private Integer cityId = null;
+    private UUID cityId = null;
 
     @Column(name="rank_id")
     @Builder.Default
-    private Integer rankId  = null;
+    private UUID rankId  = null;
 
     @Column(name="exp")
     @Builder.Default

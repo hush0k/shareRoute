@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.cityTranslation.service;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.geography.internal.cityTranslation.dto.response.CityTranslationResponseDto;
 import com.hush0k.shareRoute.geography.internal.cityTranslation.exceptions.CityTranslationNotFoundException;
 import com.hush0k.shareRoute.geography.internal.cityTranslation.mapper.CityTranslationMapper;
@@ -23,7 +25,7 @@ public class CityTranslationService {
     private final CityTranslationMapper mapper;
 
     @Transactional(readOnly = true)
-    public CityTranslationResponseDto findByCityIdAndLanguageCode(Integer cityId, String languageCode) {
+    public CityTranslationResponseDto findByCityIdAndLanguageCode(UUID cityId, String languageCode) {
         return repository.findByCityIdAndLanguageCode(cityId, languageCode)
                 .map(mapper::cityToDto)
                 .orElseThrow(() -> {
@@ -33,7 +35,7 @@ public class CityTranslationService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<CityTranslationResponseDto> getCityTranslations(String languageCode, Integer countryId, Pageable pageable) {
+    public PageResponse<CityTranslationResponseDto> getCityTranslations(String languageCode, UUID countryId, Pageable pageable) {
         Page<CityTranslation> translations = countryId == null
                 ? repository.findAllByLang(languageCode, pageable)
                 : repository.findAllByLangAndCountryId(languageCode, countryId, pageable);

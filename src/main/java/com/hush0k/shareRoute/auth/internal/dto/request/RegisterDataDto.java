@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.auth.internal.dto.request;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.auth.internal.annotations.PasswordMatches;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -39,8 +41,8 @@ public record RegisterDataDto(
         String description,
 
         @Positive
-        Integer countryId,
+        UUID countryId,
 
         @Positive
-        Integer cityId
+        UUID cityId
 ) {}

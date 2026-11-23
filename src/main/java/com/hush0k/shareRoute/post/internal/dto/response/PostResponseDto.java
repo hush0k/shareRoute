@@ -10,8 +10,8 @@ public record PostResponseDto(
 
         UUID id,
         UserBriefDto user,
-        Integer countryId,
-        Integer cityId,
+        UUID countryId,
+        UUID cityId,
         String content,
         List<String> imgUrls,
         int sharedCount,

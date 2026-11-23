@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.cityTranslation.repository;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.geography.internal.cityTranslation.domain.CityTranslation;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,10 +13,10 @@ import org.springframework.stereotype.Repository;
 import java.util.Optional;
 
 @Repository
-public interface CityTranslationRepository extends JpaRepository<CityTranslation, Integer> {
+public interface CityTranslationRepository extends JpaRepository<CityTranslation, UUID> {
     @Query("select t from CityTranslation t join fetch t.city " +
             "where t.city.id = :cityId and t.languageCode = :lang")
-    Optional<CityTranslation> findByCityIdAndLanguageCode(@Param("cityId") Integer cityId,
+    Optional<CityTranslation> findByCityIdAndLanguageCode(@Param("cityId") UUID cityId,
                                                           @Param("lang") String languageCode);
 
     @Query(value = "select t from CityTranslation t join fetch t.city where t.languageCode = :lang",
@@ -26,6 +28,6 @@ public interface CityTranslationRepository extends JpaRepository<CityTranslation
             countQuery = "select count(t) from CityTranslation t " +
                     "where t.languageCode = :lang and t.city.country.id = :countryId")
     Page<CityTranslation> findAllByLangAndCountryId(@Param("lang") String languageCode,
-                                                    @Param("countryId") Integer countryId,
+                                                    @Param("countryId") UUID countryId,
                                                     Pageable pageable);
 }

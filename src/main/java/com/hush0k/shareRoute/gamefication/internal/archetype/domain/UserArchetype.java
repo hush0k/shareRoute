@@ -17,7 +17,7 @@ import java.util.UUID;
 public class UserArchetype {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @EqualsAndHashCode.Include
     private Long id;
 

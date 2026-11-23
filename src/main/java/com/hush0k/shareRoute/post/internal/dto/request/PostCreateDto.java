@@ -11,10 +11,10 @@ import java.util.UUID;
 public record PostCreateDto(
 
         @NotNull
-        Integer cityId,
+        UUID cityId,
 
         @NotNull
-        Integer countryId,
+        UUID countryId,
 
         @Size(max=2000)
         String content,

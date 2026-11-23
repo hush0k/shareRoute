@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.user.internal.domain;
 
+import java.util.UUID;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -15,7 +17,7 @@ import lombok.*;
 @Builder
 public class LastNameTranslation {
     @Id
-    private Integer id;
+    private UUID id;
 
     @Column(name = "last_name_group_id")
     private Integer lastNameGroupId;

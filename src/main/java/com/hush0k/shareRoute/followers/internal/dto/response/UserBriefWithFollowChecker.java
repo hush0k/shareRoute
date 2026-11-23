@@ -8,7 +8,7 @@ public record UserBriefWithFollowChecker(
         String lastName,
         String nickname,
         String avatar,
-        Integer rankId,
+        UUID rankId,
         boolean isFollow
 ) {
 }

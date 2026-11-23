@@ -66,6 +66,7 @@ public class PostService {
     public PageResponse<PostResponseDto> getPosts(Pageable pageable) {
         Page<Post> posts = postRepository.findAll(pageable);
         List<UUID> authorIds = posts.stream().map(Post::getUserId).distinct().toList();
+
         Map<UUID, UserBriefDto> authors = userLookupPort.findBriefByUserId(authorIds).stream()
                 .collect(Collectors.toMap(UserBriefDto::id, Function.identity()));
         return PageResponse.of(posts.map(post -> postMapper.toPostResponseDto(post, authors.get(post.getUserId()))));

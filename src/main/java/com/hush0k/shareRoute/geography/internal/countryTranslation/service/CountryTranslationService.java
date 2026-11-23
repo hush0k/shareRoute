@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.countryTranslation.service;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.geography.internal.countryTranslation.dto.response.CountryTranslationResponseDto;
 import com.hush0k.shareRoute.geography.internal.countryTranslation.exceptions.CountryTranslationNotFoundException;
 import com.hush0k.shareRoute.geography.internal.countryTranslation.mapper.CountryTranslationMapper;
@@ -21,7 +23,7 @@ public class CountryTranslationService {
     private final CountryTranslationMapper mapper;
 
     @Transactional(readOnly = true)
-    public CountryTranslationResponseDto findByIdCountryIdAndCountryCode(Integer countryId, String languageCode) {
+    public CountryTranslationResponseDto findByIdCountryIdAndCountryCode(UUID countryId, String languageCode) {
         return repository.findByCountryIdAndLanguageCode(countryId, languageCode)
                 .map(mapper::countryToDto)
                 .orElseThrow(() -> {

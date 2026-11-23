@@ -12,5 +12,5 @@ public record UserBriefDto(
         String lastName,
         String avatar,
         String nickname,
-        Integer rankId
+        UUID rankId
 ) {}

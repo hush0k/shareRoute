@@ -27,10 +27,10 @@ public class Post {
     UUID userId;
 
     @Column(name = "city_id")
-    Integer cityId;
+    UUID cityId;
 
     @Column(name = "country_id")
-    Integer countryId;
+    UUID countryId;
 
     @Column(name = "content", nullable = true)
     String content;

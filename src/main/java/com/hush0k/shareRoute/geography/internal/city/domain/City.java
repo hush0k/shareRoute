@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.city.domain;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.geography.internal.city.enums.CityType;
 import com.hush0k.shareRoute.geography.internal.country.domain.Country;
 import jakarta.persistence.*;
@@ -16,9 +18,9 @@ import lombok.*;
 public class City {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @EqualsAndHashCode.Include
-    private Integer id;
+    private UUID id;
 
     @ManyToOne
     @JoinColumn(name = "country_id", nullable = false)

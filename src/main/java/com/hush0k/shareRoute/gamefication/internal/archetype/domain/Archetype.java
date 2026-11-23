@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.archetype.domain;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.gamefication.internal.archetype.enums.ArchetypeState;
 import jakarta.persistence.*;
 import lombok.*;
@@ -15,7 +17,7 @@ import lombok.*;
 public class Archetype {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @EqualsAndHashCode.Include
     private Long id;
 

@@ -7,9 +7,9 @@ import java.util.UUID;
 
 public record PostUpdateDto(
 
-        Integer cityId,
+        UUID cityId,
 
-        Integer countryId,
+        UUID countryId,
 
         @Size(max=2000)
         String content

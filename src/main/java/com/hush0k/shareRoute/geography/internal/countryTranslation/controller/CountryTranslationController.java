@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.countryTranslation.controller;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.geography.internal.countryTranslation.dto.response.CountryTranslationResponseDto;
@@ -27,7 +29,7 @@ public class CountryTranslationController {
     @ApiResponse(responseCode = "404", description = "Translation not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<CountryTranslationResponseDto> getCountryTranslation(
-            @PathVariable Integer countryId,
+            @PathVariable UUID countryId,
             @PathVariable String languageCode) {
         return ResponseEntity.ok(countryTranslationService.findByIdCountryIdAndCountryCode(countryId, languageCode));
     }

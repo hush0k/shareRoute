@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.lookup;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.geography.GeographyLookupPort;
 import com.hush0k.shareRoute.geography.internal.city.domain.City;
 import com.hush0k.shareRoute.geography.internal.city.exceptions.CityCountryMismatchException;
@@ -20,7 +22,7 @@ public class GeographyLookupService implements GeographyLookupPort {
     private final CityRepository cityRepository;
 
     @Override
-    public Integer resolveCountryId(Integer countryId, Integer cityId) {
+    public UUID resolveCountryId(UUID countryId, UUID cityId) {
         if (countryId != null && !countryRepository.existsById(countryId)) {
             throw new CountryNotFoundException(countryId);
         }
@@ -30,7 +32,7 @@ public class GeographyLookupService implements GeographyLookupPort {
 
         City city = cityRepository.findById(cityId)
                 .orElseThrow(() -> new CityNotFoundException(cityId));
-        Integer cityCountryId = city.getCountry().getId();
+        UUID cityCountryId = city.getCountry().getId();
         if (countryId != null && !countryId.equals(cityCountryId)) {
             throw new CityCountryMismatchException(cityId, countryId);
         }

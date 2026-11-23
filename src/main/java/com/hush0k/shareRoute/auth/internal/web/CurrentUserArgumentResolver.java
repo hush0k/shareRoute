@@ -3,6 +3,7 @@ package com.hush0k.shareRoute.auth.internal.web;
 import com.hush0k.shareRoute.auth.AuthenticatedUser;
 import com.hush0k.shareRoute.auth.CurrentUser;
 import org.springframework.core.MethodParameter;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -33,7 +34,7 @@ public class CurrentUserArgumentResolver implements HandlerMethodArgumentResolve
     ) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedUser user)) {
-            throw new IllegalStateException(
+            throw new AuthenticationCredentialsNotFoundException(
                     "@CurrentUser used but no authenticated AuthenticatedUser found in SecurityContext"
             );
         }

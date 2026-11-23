@@ -27,8 +27,8 @@ public record UserCreateDto(
         @Size(max = 1000, message = "{user.description.size}")
         String description,
 
-        Integer countryId,
+        UUID countryId,
 
-        Integer cityId
+        UUID cityId
 
 ) {}

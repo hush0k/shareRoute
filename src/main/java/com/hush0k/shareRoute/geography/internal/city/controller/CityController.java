@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.geography.internal.city.controller;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.geography.internal.city.dto.response.CityResponseDto;
@@ -26,14 +28,14 @@ public class CityController {
     @Operation(summary = "Get a city by id")
     @ApiResponse(responseCode = "404", description = "City not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<CityResponseDto> getCity(@PathVariable Integer cityId) {
+    public ResponseEntity<CityResponseDto> getCity(@PathVariable UUID cityId) {
         return ResponseEntity.ok(cityService.getCityById(cityId));
     }
 
     @GetMapping
     @Operation(summary = "Get all cities, optionally filtered by country")
     public ResponseEntity<PageResponse<CityResponseDto>> getCities(
-            @RequestParam(required = false) Integer countryId,
+            @RequestParam(required = false) UUID countryId,
             Pageable pageable) {
         return ResponseEntity.ok(cityService.getCities(countryId, pageable));
     }
