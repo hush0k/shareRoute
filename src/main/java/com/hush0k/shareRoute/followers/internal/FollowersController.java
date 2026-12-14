@@ -1,11 +1,14 @@
 package com.hush0k.shareRoute.followers.internal;
 
+import com.hush0k.shareRoute.auth.CurrentUser;
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
+import com.hush0k.shareRoute.followers.internal.dto.response.RecommendedUserDto;
 import com.hush0k.shareRoute.followers.internal.dto.request.FollowersCreateDto;
 import com.hush0k.shareRoute.followers.internal.dto.response.FollowersListDto;
 import com.hush0k.shareRoute.followers.internal.dto.response.FollowersResponseDto;
 import com.hush0k.shareRoute.followers.internal.dto.response.FollowingListDto;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -17,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -26,6 +30,7 @@ import java.util.UUID;
 public class FollowersController {
 
     private final FollowersService followersService;
+    private final RecommendationService recommendationService;
 
     @PostMapping
     @Operation(summary = "Follow a user")
@@ -34,6 +39,25 @@ public class FollowersController {
     public ResponseEntity<FollowersResponseDto> followUser(@Valid @RequestBody FollowersCreateDto dto) {
         FollowersResponseDto created = followersService.followUser(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @DeleteMapping("/{followingId}")
+    @Operation(summary = "Unfollow a user", description = "Idempotent: succeeds even if the user was not followed")
+    @ApiResponse(responseCode = "204", description = "No longer following the user")
+    public ResponseEntity<Void> unfollowUser(
+            @PathVariable UUID followingId,
+            @Parameter(hidden = true) @CurrentUser UUID currentUserId) {
+        followersService.unfollowUser(currentUserId, followingId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/recommended")
+    @Operation(summary = "Get recommended people",
+            description = "Friends of friends (most mutual friends first), then the most experienced users not followed yet")
+    public ResponseEntity<List<RecommendedUserDto>> getRecommended(
+            @RequestParam(defaultValue = "6") int size,
+            @Parameter(hidden = true) @CurrentUser UUID currentUserId) {
+        return ResponseEntity.ok(recommendationService.recommend(currentUserId, Math.max(1, Math.min(size, 30))));
     }
 
     @GetMapping("/{followingId}")

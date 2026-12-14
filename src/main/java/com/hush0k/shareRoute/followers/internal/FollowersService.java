@@ -52,6 +52,11 @@ public class FollowersService {
         return followersMapper.toFollowersResponseDto(newFollower);
     }
 
+    public void unfollowUser(UUID followerId, UUID followingId) {
+        // Idempotent: unfollowing someone who is not followed is not an error
+        followersRepository.deleteByFollowerIdAndFollowingId(followerId, followingId);
+    }
+
     public FollowersListDto getFollowersList(UUID followingId, UUID currentUserId, Pageable pageable) {
         Page<UUID> followerIdsPage = followersRepository
                 .findAllByFollowingId(followingId, pageable)
