@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.archetype.service;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.gamefication.internal.archetype.dto.request.ArchetypeUpdateDto;
 import com.hush0k.shareRoute.gamefication.internal.archetype.dto.request.TranslationCreateDto;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
@@ -45,7 +47,7 @@ public class ArchetypeService {
         return archetypeMapper.toArchetypeResponse(newArchetype);
     }
 
-    public ArchetypeResponse updateArchetype(ArchetypeUpdateDto dto, Long archetypeId){
+    public ArchetypeResponse updateArchetype(ArchetypeUpdateDto dto, UUID archetypeId){
         Archetype archetype = getArchetypeOrThrow(archetypeId);
 
         archetypeMapper.updateArchetype(dto, archetype);
@@ -54,13 +56,13 @@ public class ArchetypeService {
         return archetypeMapper.toArchetypeResponse(updatedArchetype);
     }
 
-    public void deleteArchetype(Long archetypeId){
+    public void deleteArchetype(UUID archetypeId){
         Archetype archetype = getArchetypeOrThrow(archetypeId);
         archetypeRepository.delete(archetype);
     }
 
     @Transactional(readOnly = true)
-    public ArchetypeResponse getArchetypeById(Long archetypeId){
+    public ArchetypeResponse getArchetypeById(UUID archetypeId){
         Archetype archetype = getArchetypeOrThrow(archetypeId);
         return archetypeMapper.toArchetypeResponse(archetype);
     }
@@ -72,13 +74,13 @@ public class ArchetypeService {
         return PageResponse.of(mapped);
     }
 
-    public ArchetypeResponse publishArchetype(Long archetypeId){
+    public ArchetypeResponse publishArchetype(UUID archetypeId){
         Archetype archetype = getArchetypeOrThrow(archetypeId);
         archetype.setArchetypeState(ArchetypeState.PUBLISHED);
         return archetypeMapper.toArchetypeResponse(archetypeRepository.save(archetype));
     }
 
-    private Archetype getArchetypeOrThrow(Long archetypeId){
+    private Archetype getArchetypeOrThrow(UUID archetypeId){
         return archetypeRepository.findById(archetypeId).orElseThrow(
                 () -> {
                     log.warn("Archetype with id {} not found", archetypeId);

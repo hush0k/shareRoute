@@ -38,7 +38,7 @@ public class UserArchetypeService {
     private final ArchetypeMapper archetypeMapper;
     private final ArchetypeTranslationService archetypeTranslationService;
 
-    public UserArchetypeResponseDto createUserArchetype(UserArchetypeCreateDto dto, UUID userId, Long archetypeId){
+    public UserArchetypeResponseDto createUserArchetype(UserArchetypeCreateDto dto, UUID userId, UUID archetypeId){
         Archetype archetype = archetypeMapper.toArchetypeFromResponse(archetypeService.getArchetypeById(archetypeId));
         UserArchetype newUserArchetype = userArchetypeMapper.toUserArchetype(dto);
         if (archetype.getArchetypeState() != ArchetypeState.PUBLISHED) {
@@ -51,19 +51,19 @@ public class UserArchetypeService {
         return userArchetypeMapper.toUserArchetypeResponseDto(userArchetype);
     }
 
-    public UserArchetypeResponseDto updateUserArchetype(UserArchetypeUpdateDto dto, Long userArchetypeId){
+    public UserArchetypeResponseDto updateUserArchetype(UserArchetypeUpdateDto dto, UUID userArchetypeId){
         UserArchetype userArchetype =getUserArchetype(userArchetypeId);
         userArchetypeMapper.updateUserArchetype(dto,userArchetype);
         return userArchetypeMapper.toUserArchetypeResponseDto(userArchetypeRepository.save(userArchetype));
     }
 
-    public void deleteUserArchetype(Long userArchetypeId){
+    public void deleteUserArchetype(UUID userArchetypeId){
         UserArchetype userArchetype = getUserArchetype(userArchetypeId);
         userArchetypeRepository.delete(userArchetype);
     }
 
     @Transactional(readOnly = true)
-    public UserArchetypeResponseDto getUserArchetypeById(Long userArchetypeId){
+    public UserArchetypeResponseDto getUserArchetypeById(UUID userArchetypeId){
         UserArchetype userArchetype = getUserArchetype(userArchetypeId);
         return userArchetypeMapper.toUserArchetypeResponseDto(userArchetype);
     }
@@ -72,7 +72,7 @@ public class UserArchetypeService {
     public PageResponse<UserArchetypeResponseDto> getUserArchetypesByUserId(Pageable pageable, UUID userId, String language) {
         Page<UserArchetype> userArchetypes = userArchetypeRepository.findByUserId(userId, pageable);
 
-        List<Long> archetypeIds = userArchetypes.stream()
+        List<UUID> archetypeIds = userArchetypes.stream()
                 .map(ua -> ua.getArchetype().getId())
                 .distinct()
                 .toList();
@@ -80,10 +80,10 @@ public class UserArchetypeService {
         List<ArchetypeTranslation> translations =
                 archetypeTranslationService.getTranslationsForArchetypes(archetypeIds, language);
 
-        Map<Long, ArchetypeTranslation> translationByArchetypeId = translations.stream()
+        Map<UUID, ArchetypeTranslation> translationByArchetypeId = translations.stream()
                 .collect(Collectors.toMap(t -> t.getArchetype().getId(), t -> t));
 
-        List<Long> missingIds = archetypeIds.stream()
+        List<UUID> missingIds = archetypeIds.stream()
                 .filter(id -> !translationByArchetypeId.containsKey(id))
                 .toList();
 
@@ -103,7 +103,7 @@ public class UserArchetypeService {
         return PageResponse.of(mapped);
     }
 
-    public UserArchetypeResponseDto unlockUserArchetype(UUID userId, Long archetypeId){
+    public UserArchetypeResponseDto unlockUserArchetype(UUID userId, UUID archetypeId){
         UserArchetype userArchetype = userArchetypeRepository.findByUserIdAndArchetypeId(userId, archetypeId)
                 .orElseThrow(
                         () -> {
@@ -120,7 +120,7 @@ public class UserArchetypeService {
     }
 
 
-    private UserArchetype getUserArchetype(Long userArchetypeId){
+    private UserArchetype getUserArchetype(UUID userArchetypeId){
         return userArchetypeRepository.findById(userArchetypeId)
                 .orElseThrow(
                         () -> {

@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.rank.controller;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.gamefication.internal.rank.domain.Rank;
@@ -37,7 +39,7 @@ public class RankTranslationController {
     @ApiResponse(responseCode = "404", description = "Rank not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<RankTranslationResponseDto> createRankTranslation(
-            @PathVariable Long rankId,
+            @PathVariable UUID rankId,
             @Valid @RequestBody TranslationCreateRequest request) {
         Rank rank = rankRepository.findById(rankId)
                 .orElseThrow(() -> new RankNotFoundException(rankId));
@@ -58,7 +60,7 @@ public class RankTranslationController {
     @ApiResponse(responseCode = "404", description = "Translation not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<RankTranslationResponseDto> updateRankTranslation(
-            @PathVariable Long rankId,
+            @PathVariable UUID rankId,
             @PathVariable String languageCode,
             @Valid @RequestBody RankTranslationUpdateDto dto) {
         return ResponseEntity.ok(rankTranslationService.updateRankTranslation(dto, rankId, languageCode));
@@ -69,7 +71,7 @@ public class RankTranslationController {
     @ApiResponse(responseCode = "404", description = "Translation not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<Void> deleteRankTranslation(
-            @PathVariable Long rankId,
+            @PathVariable UUID rankId,
             @PathVariable String languageCode) {
         rankTranslationService.deleteRankTranslation(rankId, languageCode);
         return ResponseEntity.noContent().build();
@@ -80,7 +82,7 @@ public class RankTranslationController {
     @ApiResponse(responseCode = "404", description = "Translation not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<RankTranslationResponseDto> getRankTranslation(
-            @PathVariable Long rankId,
+            @PathVariable UUID rankId,
             @PathVariable String languageCode) {
         return ResponseEntity.ok(rankTranslationService.getRankTranslationByLangAndRankId(rankId, languageCode));
     }

@@ -7,6 +7,11 @@ spring:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
 
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 100MB
+
   data:
     redis:
       host: localhost
@@ -25,3 +30,20 @@ logging:
     com.hush0k.shareRoute: DEBUG
     org.springframework.modulith: DEBUG
     org.springframework.transaction: DEBUG
+
+# Cloudflare R2 (хранилище фото)
+cloudflare:
+  r2:
+    account-id: ${R2_ACCOUNT_ID:}
+    access-key-id: ${R2_ACCESS_KEY_ID:}
+    secret-access-key: ${R2_SECRET_ACCESS_KEY:}
+    bucket: ${R2_BUCKET:}
+    public-url: ${R2_PUBLIC_URL:}
+
+media:
+  image:
+    thumb-max-size: 400      # px по длинной стороне
+    thumb-quality: 0.75
+    full-max-size: 1920      # Full HD, px по длинной стороне
+    full-quality: 0.82
+    max-pixels: 100000000    # защита от decompression bomb

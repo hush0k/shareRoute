@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.rank.service;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.gamefication.internal.rank.domain.RankTranslation;
 import com.hush0k.shareRoute.gamefication.internal.rank.dto.request.RankTranslationCreateDto;
@@ -29,19 +31,19 @@ public class RankTranslationService {
         return rankTranslationMapper.toRankTranslationResponse(rankTranslationRepository.save(rankTranslation));
     }
 
-    public RankTranslationResponseDto updateRankTranslation(RankTranslationUpdateDto dto, Long rankId, String languageCode){
+    public RankTranslationResponseDto updateRankTranslation(RankTranslationUpdateDto dto, UUID rankId, String languageCode){
         RankTranslation rankTranslation = getTranslation(rankId, languageCode);
         rankTranslationMapper.updateRank(dto, rankTranslation);
         return rankTranslationMapper.toRankTranslationResponse(rankTranslationRepository.save(rankTranslation));
     }
 
-    public void deleteRankTranslation(Long rankId, String languageCode){
+    public void deleteRankTranslation(UUID rankId, String languageCode){
         RankTranslation rankTranslation = getTranslation(rankId, languageCode);
         rankTranslationRepository.delete(rankTranslation);
     }
 
     @Transactional(readOnly = true)
-    public RankTranslationResponseDto getRankTranslationByLangAndRankId(Long rankId, String languageCode){
+    public RankTranslationResponseDto getRankTranslationByLangAndRankId(UUID rankId, String languageCode){
         return rankTranslationMapper.toRankTranslationResponse(getTranslation(rankId, languageCode));
     }
 
@@ -52,7 +54,7 @@ public class RankTranslationService {
         return PageResponse.of(mapped);
     }
 
-    private RankTranslation getTranslation(Long rankId, String languageCode){
+    private RankTranslation getTranslation(UUID rankId, String languageCode){
         return rankTranslationRepository.findByRankIdAndLang(rankId, languageCode)
                 .orElseThrow(
                         () -> {

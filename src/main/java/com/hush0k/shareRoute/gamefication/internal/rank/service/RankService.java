@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.rank.service;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.gamefication.internal.rank.domain.Rank;
 import com.hush0k.shareRoute.gamefication.internal.rank.dto.request.RankCreateDto;
@@ -44,17 +46,17 @@ public class RankService {
         return rankMapper.toResponseDto(created);
     }
 
-    public RankResponseDto updateRank(RankUpdateDto dto, Long rankId) {
+    public RankResponseDto updateRank(RankUpdateDto dto, UUID rankId) {
         Rank rank = getRank(rankId);
         rankMapper.updateRank(dto, rank);
         return rankMapper.toResponseDto(rankRepository.save(rank));
     }
 
-    public void deleteRank(Long rankId) {
+    public void deleteRank(UUID rankId) {
         rankRepository.deleteById(rankId);
     }
 
-    public RankResponseDto getRankById(Long rankId) {
+    public RankResponseDto getRankById(UUID rankId) {
         Rank rank = getRank(rankId);
         return rankMapper.toResponseDto(rank);
     }
@@ -65,7 +67,7 @@ public class RankService {
         return PageResponse.of(mapped);
     }
 
-    private Rank getRank(Long rankId) {
+    private Rank getRank(UUID rankId) {
         return rankRepository.findById(rankId).orElseThrow(
                 () -> {
                     log.warn("Could not find rank with id {}", rankId);

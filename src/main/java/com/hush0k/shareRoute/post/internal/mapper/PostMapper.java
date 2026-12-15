@@ -14,6 +14,7 @@ public interface PostMapper {
 
     @Mapping(target = "id", source = "post.id")
     @Mapping(target = "user", source = "user")
+    @Mapping(target = "imgThumbUrls", expression = "java(com.hush0k.shareRoute.media.ImageUrls.thumbsOf(post.getImgUrls()))")
     PostResponseDto toPostResponseDto(Post post, UserBriefDto user);
 
 

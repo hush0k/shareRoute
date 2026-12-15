@@ -8,6 +8,6 @@ public record AchievementUpdateDto(
         String image,
         AchievementConditionUpdateDto condition,
         AchievementTranslationUpdateDto translation,
-        Long conditionId,
+        UUID conditionId,
         UUID translationId
 ) {}

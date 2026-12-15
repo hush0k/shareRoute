@@ -1,11 +1,16 @@
 package com.hush0k.shareRoute.post.internal.service;
 
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
+import com.hush0k.shareRoute.media.ImageFolder;
+import com.hush0k.shareRoute.media.ImageStorage;
+import com.hush0k.shareRoute.media.StoredImage;
 import com.hush0k.shareRoute.post.internal.domain.Post;
 import com.hush0k.shareRoute.post.internal.dto.request.PostCreateDto;
 import com.hush0k.shareRoute.post.internal.dto.request.PostUpdateDto;
 import com.hush0k.shareRoute.post.internal.dto.response.PostResponseDto;
 import com.hush0k.shareRoute.post.internal.exception.PostAccessDeniedException;
+import com.hush0k.shareRoute.post.internal.exception.PostImageNotFoundException;
+import com.hush0k.shareRoute.post.internal.exception.PostImagesLimitException;
 import com.hush0k.shareRoute.post.internal.exception.PostNotFoundException;
 import com.hush0k.shareRoute.post.internal.mapper.PostMapper;
 import com.hush0k.shareRoute.post.internal.repository.PostRepository;
@@ -16,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -33,8 +39,12 @@ public class PostService {
     private final PostRepository postRepository;
     private final PostMapper postMapper;
     private final UserLookupPort userLookupPort;
+    private final ImageStorage imageStorage;
+
+    private static final int MAX_IMAGES_PER_POST = 10;
 
     public PostResponseDto createPost(PostCreateDto postCreateDto, UUID userId) {
+        imageStorage.requireOwnedUrls(postCreateDto.imgUrls(), userId);
         UserBriefDto author = userLookupPort.getUserById(userId);
         Post saved = postRepository.save(postMapper.toPost(postCreateDto, userId));
         return postMapper.toPostResponseDto(saved, author);
@@ -52,7 +62,31 @@ public class PostService {
     public void deletePost(UUID postId, UUID userId) {
         Post post = postIsExist(postId);
         checkOwner(post, userId);
+        List<String> imgUrls = List.copyOf(post.getImgUrls());
         postRepository.delete(post);
+        imageStorage.deleteAfterCommit(imgUrls);
+    }
+
+    /** Загружает фото (сжимаются в thumb + Full HD) и добавляет их в конец поста. */
+    public PostResponseDto addImages(UUID postId, List<MultipartFile> files, UUID userId) {
+        Post post = postIsExist(postId);
+        checkOwner(post, userId);
+        if (post.getImgUrls().size() + files.size() > MAX_IMAGES_PER_POST) {
+            throw new PostImagesLimitException(MAX_IMAGES_PER_POST);
+        }
+        List<StoredImage> stored = imageStorage.uploadAll(files, ImageFolder.POSTS, userId);
+        stored.forEach(img -> post.getImgUrls().add(img.fullUrl()));
+        return postMapper.toPostResponseDto(post, userLookupPort.getUserById(userId));
+    }
+
+    public PostResponseDto removeImage(UUID postId, String imgUrl, UUID userId) {
+        Post post = postIsExist(postId);
+        checkOwner(post, userId);
+        if (!post.getImgUrls().remove(imgUrl)) {
+            throw new PostImageNotFoundException(postId);
+        }
+        imageStorage.deleteAfterCommit(List.of(imgUrl));
+        return postMapper.toPostResponseDto(post, userLookupPort.getUserById(userId));
     }
 
     @Transactional(readOnly = true)

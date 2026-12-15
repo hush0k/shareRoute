@@ -22,4 +22,11 @@ public interface CountryTranslationRepository extends JpaRepository<CountryTrans
     @Query(value = "select t from CountryTranslation t join fetch t.country where t.languageCode = :lang",
             countQuery = "select count(t) from CountryTranslation t where t.languageCode = :lang")
     Page<CountryTranslation> findAllByLang(@Param("lang") String languageCode, Pageable pageable);
+
+    @Query(value = "select t from CountryTranslation t join fetch t.country where t.languageCode = :lang " +
+            "and lower(t.name) like lower(concat('%', :q, '%')) " +
+            "order by case when lower(t.name) like lower(concat(:q, '%')) then 0 else 1 end, t.name",
+            countQuery = "select count(t) from CountryTranslation t where t.languageCode = :lang " +
+                    "and lower(t.name) like lower(concat('%', :q, '%'))")
+    Page<CountryTranslation> searchByName(@Param("lang") String languageCode, @Param("q") String query, Pageable pageable);
 }

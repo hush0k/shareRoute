@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
@@ -40,9 +39,7 @@ public record RegisterDataDto(
         @Size(max = 1000, message = "{auth.description.size}")
         String description,
 
-        @Positive
         UUID countryId,
 
-        @Positive
         UUID cityId
 ) {}

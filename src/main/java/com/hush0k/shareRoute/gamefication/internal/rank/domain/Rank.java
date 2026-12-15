@@ -18,7 +18,7 @@ public class Rank {
     @Id
     @EqualsAndHashCode.Include
     @GeneratedValue(strategy = GenerationType.UUID)
-    private Long id;
+    private UUID id;
 
     @Column(name = "exp")
     private Integer exp;

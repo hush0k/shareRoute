@@ -30,4 +30,11 @@ public interface CityTranslationRepository extends JpaRepository<CityTranslation
     Page<CityTranslation> findAllByLangAndCountryId(@Param("lang") String languageCode,
                                                     @Param("countryId") UUID countryId,
                                                     Pageable pageable);
+
+    @Query(value = "select t from CityTranslation t join fetch t.city c join fetch c.country where t.languageCode = :lang " +
+            "and lower(t.name) like lower(concat('%', :q, '%')) " +
+            "order by case when lower(t.name) like lower(concat(:q, '%')) then 0 else 1 end, t.name",
+            countQuery = "select count(t) from CityTranslation t where t.languageCode = :lang " +
+                    "and lower(t.name) like lower(concat('%', :q, '%'))")
+    Page<CityTranslation> searchByName(@Param("lang") String languageCode, @Param("q") String query, Pageable pageable);
 }

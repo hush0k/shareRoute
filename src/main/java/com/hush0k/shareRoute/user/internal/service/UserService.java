@@ -1,5 +1,8 @@
 package com.hush0k.shareRoute.user.internal.service;
 
+import com.hush0k.shareRoute.media.ImageFolder;
+import com.hush0k.shareRoute.media.ImageStorage;
+import com.hush0k.shareRoute.media.StoredImage;
 import com.hush0k.shareRoute.user.internal.UserMapper;
 import com.hush0k.shareRoute.user.internal.domain.User;
 import com.hush0k.shareRoute.user.internal.dto.request.UserBootstrapDto;
@@ -16,6 +19,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
@@ -29,6 +34,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final ImageStorage imageStorage;
 
     @Transactional(readOnly = true)
     public PageResponse<UserResponseDto> getUsers(Pageable pageable){
@@ -121,7 +127,35 @@ public class UserService {
 
     public void deleteUser(UUID id){
         User user = getUserById(id);
+        String avatar = user.getAvatar();
         userRepository.delete(user);
+        if (avatar != null) {
+            imageStorage.deleteAfterCommit(List.of(avatar));
+        }
+    }
+
+    /** Заменяет аватарку: сжимает (full 512 px / thumb 128 px), старую удаляет из хранилища. */
+    public UserResponseDto updateAvatar(UUID userId, MultipartFile file) {
+        User user = getUserById(userId);
+        String old = user.getAvatar();
+        StoredImage stored = imageStorage.upload(file, ImageFolder.AVATARS, userId);
+        user.setAvatar(stored.fullUrl());
+        User saved = userRepository.save(user);
+        if (old != null) {
+            imageStorage.deleteAfterCommit(List.of(old));
+        }
+        return userMapper.toUserResponseDto(saved);
+    }
+
+    public UserResponseDto deleteAvatar(UUID userId) {
+        User user = getUserById(userId);
+        String old = user.getAvatar();
+        user.setAvatar(null);
+        User saved = userRepository.save(user);
+        if (old != null) {
+            imageStorage.deleteAfterCommit(List.of(old));
+        }
+        return userMapper.toUserResponseDto(saved);
     }
 
 }

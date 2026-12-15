@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.achievement.controller;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.gamefication.internal.achievement.dto.request.AchievementConditionUpdateDto;
 import com.hush0k.shareRoute.gamefication.internal.achievement.dto.response.AchievementConditionResponseDto;
@@ -27,7 +29,7 @@ public class AchievementConditionController {
     @ApiResponse(responseCode = "404", description = "Achievement condition not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<AchievementConditionResponseDto> updateAchievementCondition(
-            @PathVariable Long conditionId,
+            @PathVariable UUID conditionId,
             @Valid @RequestBody AchievementConditionUpdateDto dto) {
         return ResponseEntity.ok(achievementConditionService.updateAchievementCondition(conditionId, dto));
     }

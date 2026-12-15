@@ -23,7 +23,7 @@ public class AchievementCondition {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @EqualsAndHashCode.Include
-    private Long id;
+    private UUID id;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "achievement_id", nullable = false, unique = true)

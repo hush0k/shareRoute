@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.archetype.repository;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.gamefication.internal.archetype.domain.Archetype;
 import com.hush0k.shareRoute.gamefication.internal.archetype.domain.ArchetypeTranslation;
 import org.springframework.data.domain.Page;
@@ -15,19 +17,19 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface ArchetypeTranslationRepository extends JpaRepository<ArchetypeTranslation, Long> {
+public interface ArchetypeTranslationRepository extends JpaRepository<ArchetypeTranslation, UUID> {
     @EntityGraph(attributePaths = "archetype")
     Page<ArchetypeTranslation> findAllByLanguageCode(String languageCode, Pageable pageable);
 
     @EntityGraph(attributePaths = "archetype")
-    Page<ArchetypeTranslation> findAllByArchetypeId(Long archetypeId, Pageable pageable);
+    Page<ArchetypeTranslation> findAllByArchetypeId(UUID archetypeId, Pageable pageable);
 
     List<ArchetypeTranslation> findAllByArchetypeIdInAndLanguageCode(
-            Collection<Long> archetypeIds, String languageCode);
+            Collection<UUID> archetypeIds, String languageCode);
 
     @EntityGraph(attributePaths = "archetype")
     Optional<ArchetypeTranslation> findByArchetypeIdAndLanguageCode(
-            Long archetypeId, String languageCode);
+            UUID archetypeId, String languageCode);
 
 
 

@@ -19,7 +19,7 @@ public class UserArchetype {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @EqualsAndHashCode.Include
-    private Long id;
+    private UUID id;
 
     @ManyToOne
     @JoinColumn(name = "archetype_id", nullable = false)

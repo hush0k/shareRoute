@@ -31,7 +31,7 @@ public class AchievementConditionService {
         return achievementConditionMapper.toAchievementConditionResponseDto(newEntity);
     }
 
-    public AchievementConditionResponseDto updateAchievementCondition(Long id, AchievementConditionUpdateDto dto) {
+    public AchievementConditionResponseDto updateAchievementCondition(UUID id, AchievementConditionUpdateDto dto) {
         AchievementCondition condition = getCondition(id);
         achievementConditionMapper.updateAchievementConditionFromDto(dto, condition);
         return achievementConditionMapper.toAchievementConditionResponseDto(achievementConditionRepository.save(condition));
@@ -46,7 +46,7 @@ public class AchievementConditionService {
         );
     }
 
-    private AchievementCondition getCondition(Long id) {
+    private AchievementCondition getCondition(UUID id) {
         return achievementConditionRepository.findById(id).orElseThrow(
                 () -> {
                     log.warn("Could not find achievement condition with id {}", id);

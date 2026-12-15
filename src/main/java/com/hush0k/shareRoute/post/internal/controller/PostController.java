@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,8 +25,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
 import java.util.UUID;
 
 
@@ -93,4 +98,28 @@ public class PostController {
         return ResponseEntity.noContent().build();
     }
 
+
+    @PostMapping(value = "/{postId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload photos to a post (auto-compressed to thumb + Full HD, up to 10 per post)")
+    @ApiResponse(responseCode = "400", description = "Invalid image or too many images",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PostResponseDto> addImages(
+            @PathVariable UUID postId,
+            @RequestParam("files") List<MultipartFile> files,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postService.addImages(postId, files, userId));
+    }
+
+    @DeleteMapping("/{postId}/images")
+    @Operation(summary = "Remove a photo from a post (also deletes it from storage)")
+    @ApiResponse(responseCode = "404", description = "Post or image not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PostResponseDto> removeImage(
+            @PathVariable UUID postId,
+            @RequestParam("url") String url,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postService.removeImage(postId, url, userId));
+    }
 }

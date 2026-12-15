@@ -2,18 +2,20 @@ package com.hush0k.shareRoute.route.internal.domain;
 
 import com.hush0k.shareRoute.route.internal.enums.Difficulty;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.locationtech.jts.geom.LineString;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
-@Table(name="route")
 @Entity
+@Table(name = "route", schema = "route")
 @Getter
 @Setter
-@AllArgsConstructor
 @NoArgsConstructor
 public class Route {
 
@@ -21,17 +23,54 @@ public class Route {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name="name")
+    @Column(name = "name", nullable = false)
     private String name;
 
-    @Column(name="user_id")
+    @Column(name = "user_id", nullable = false, updatable = false)
     private UUID userId;
 
-    @Column(name="difficulty")
     @Enumerated(EnumType.STRING)
+    @Column(name = "difficulty")
     private Difficulty difficulty;
 
-    @Column(name="country_id")
-    private
+    @Column(name = "country_id")
+    private UUID countryId;
 
+    @Column(name = "city_id")
+    private UUID cityId;
+
+    @Column(name = "started_at")
+    private LocalDate startedAt;
+
+    @Column(name = "ended_at")
+    private LocalDate endedAt;
+
+    @Column(name = "travelers_count")
+    private Integer travelersCount;
+
+    @Column(name = "distance_kilometers")
+    private BigDecimal distanceKilometers;
+
+    @Column(name = "path", columnDefinition = "geometry(LineString,4326)")
+    private LineString path;
+
+    @Column(name = "description")
+    private String description;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @PrePersist
+    void prePersist() {
+        createdAt = Instant.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void preUpdate() {
+        updatedAt = Instant.now();
+    }
 }

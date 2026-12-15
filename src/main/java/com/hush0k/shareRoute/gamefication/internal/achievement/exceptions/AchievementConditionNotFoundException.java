@@ -5,11 +5,7 @@ import com.hush0k.shareRoute.common.exception.MessageKeyException;
 import java.util.UUID;
 
 public class AchievementConditionNotFoundException extends MessageKeyException {
-    public AchievementConditionNotFoundException(Long conditionId) {
+    public AchievementConditionNotFoundException(UUID conditionId) {
         super("achievement.condition.notFound", conditionId);
-    }
-
-    public AchievementConditionNotFoundException(UUID achievementId) {
-        super("achievement.condition.notFound", achievementId);
     }
 }

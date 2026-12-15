@@ -18,8 +18,17 @@ import com.hush0k.shareRoute.geography.internal.city.exceptions.CityNotFoundExce
 import com.hush0k.shareRoute.geography.internal.cityTranslation.exceptions.CityTranslationNotFoundException;
 import com.hush0k.shareRoute.geography.internal.country.exceptions.CountryNotFoundException;
 import com.hush0k.shareRoute.geography.internal.countryTranslation.exceptions.CountryTranslationNotFoundException;
+import com.hush0k.shareRoute.media.internal.exception.InvalidImageException;
+import com.hush0k.shareRoute.media.internal.exception.MediaStorageException;
 import com.hush0k.shareRoute.post.internal.exception.PostAccessDeniedException;
+import com.hush0k.shareRoute.post.internal.exception.PostImageNotFoundException;
+import com.hush0k.shareRoute.post.internal.exception.PostImagesLimitException;
 import com.hush0k.shareRoute.post.internal.exception.PostNotFoundException;
+import com.hush0k.shareRoute.route.internal.exception.InvalidRouteDatesException;
+import com.hush0k.shareRoute.route.internal.exception.RouteAccessDeniedException;
+import com.hush0k.shareRoute.route.internal.exception.RouteMediaNotFoundException;
+import com.hush0k.shareRoute.route.internal.exception.RouteNotFoundException;
+import com.hush0k.shareRoute.route.internal.exception.RoutePointNotFoundException;
 import com.hush0k.shareRoute.user.internal.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.MessageSource;
@@ -35,6 +44,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.Instant;
 import java.util.List;
@@ -420,6 +430,126 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(
                 HttpStatus.FORBIDDEN.value(),
                 "POST_ACCESS_DENIED",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(RouteNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleRouteNotFound(RouteNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "ROUTE_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(RoutePointNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleRoutePointNotFound(RoutePointNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "ROUTE_POINT_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(RouteMediaNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleRouteMediaNotFound(RouteMediaNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "ROUTE_MEDIA_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(RouteAccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleRouteAccessDenied(RouteAccessDeniedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                "ROUTE_ACCESS_DENIED",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(InvalidRouteDatesException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRouteDates(InvalidRouteDatesException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "INVALID_ROUTE_DATES",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(PostImageNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handlePostImageNotFound(PostImageNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "POST_IMAGE_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(PostImagesLimitException.class)
+    public ResponseEntity<ErrorResponse> handlePostImagesLimit(PostImagesLimitException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "POST_IMAGES_LIMIT",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(new ErrorResponse(
+                HttpStatus.CONTENT_TOO_LARGE.value(),
+                "FILE_TOO_LARGE",
+                "File is too large (max 15 MB per file)",
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(InvalidImageException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidImage(InvalidImageException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "INVALID_IMAGE",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(MediaStorageException.class)
+    public ResponseEntity<ErrorResponse> handleMediaStorage(MediaStorageException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ErrorResponse(
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                "MEDIA_STORAGE_ERROR",
                 resolve(ex),
                 Instant.now(),
                 request.getRequestURI(),

@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.rank.controller;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.gamefication.internal.rank.dto.request.RankCreateDto;
@@ -38,7 +40,7 @@ public class RankController {
     @ApiResponse(responseCode = "404", description = "Rank not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<RankResponseDto> updateRank(
-            @PathVariable Long rankId,
+            @PathVariable UUID rankId,
             @Valid @RequestBody RankUpdateDto dto) {
         return ResponseEntity.ok(rankService.updateRank(dto, rankId));
     }
@@ -47,7 +49,7 @@ public class RankController {
     @Operation(summary = "Delete a rank")
     @ApiResponse(responseCode = "404", description = "Rank not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<Void> deleteRank(@PathVariable Long rankId) {
+    public ResponseEntity<Void> deleteRank(@PathVariable UUID rankId) {
         rankService.deleteRank(rankId);
         return ResponseEntity.noContent().build();
     }
@@ -56,7 +58,7 @@ public class RankController {
     @Operation(summary = "Get a rank by id")
     @ApiResponse(responseCode = "404", description = "Rank not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<RankResponseDto> getRank(@PathVariable Long rankId) {
+    public ResponseEntity<RankResponseDto> getRank(@PathVariable UUID rankId) {
         return ResponseEntity.ok(rankService.getRankById(rankId));
     }
 

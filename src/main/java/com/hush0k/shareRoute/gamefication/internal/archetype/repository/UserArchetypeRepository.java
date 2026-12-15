@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface UserArchetypeRepository extends JpaRepository<UserArchetype, Long> {
+public interface UserArchetypeRepository extends JpaRepository<UserArchetype, UUID> {
     Page<UserArchetype> findByUserId(UUID userId, Pageable pageable);
-    Optional<UserArchetype> findByUserIdAndArchetypeId(UUID userId, Long archetypeId);
+    Optional<UserArchetype> findByUserIdAndArchetypeId(UUID userId, UUID archetypeId);
 }

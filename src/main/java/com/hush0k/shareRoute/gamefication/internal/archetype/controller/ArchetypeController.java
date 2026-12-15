@@ -1,5 +1,7 @@
 package com.hush0k.shareRoute.gamefication.internal.archetype.controller;
 
+import java.util.UUID;
+
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.gamefication.internal.archetype.dto.request.ArchetypeCreate;
 import com.hush0k.shareRoute.gamefication.internal.archetype.dto.request.ArchetypeUpdateDto;
@@ -38,7 +40,7 @@ public class ArchetypeController {
     @ApiResponse(responseCode = "404", description = "Archetype not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<ArchetypeResponse> updateArchetype(
-            @PathVariable Long archetypeId,
+            @PathVariable UUID archetypeId,
             @Valid @RequestBody ArchetypeUpdateDto dto) {
         return ResponseEntity.ok(archetypeService.updateArchetype(dto, archetypeId));
     }
@@ -47,7 +49,7 @@ public class ArchetypeController {
     @Operation(summary = "Delete an archetype model")
     @ApiResponse(responseCode = "404", description = "Archetype not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<Void> deleteArchetype(@PathVariable Long archetypeId) {
+    public ResponseEntity<Void> deleteArchetype(@PathVariable UUID archetypeId) {
         archetypeService.deleteArchetype(archetypeId);
         return ResponseEntity.noContent().build();
     }
@@ -56,7 +58,7 @@ public class ArchetypeController {
     @Operation(summary = "Get an archetype model by id")
     @ApiResponse(responseCode = "404", description = "Archetype not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<ArchetypeResponse> getArchetype(@PathVariable Long archetypeId) {
+    public ResponseEntity<ArchetypeResponse> getArchetype(@PathVariable UUID archetypeId) {
         return ResponseEntity.ok(archetypeService.getArchetypeById(archetypeId));
     }
 
@@ -70,7 +72,7 @@ public class ArchetypeController {
     @Operation(summary = "Change state of archetype to Publish")
     @ApiResponse(responseCode = "404", description = "Archetype not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<ArchetypeResponse> publishArchetype(@PathVariable Long archetypeId){
+    public ResponseEntity<ArchetypeResponse> publishArchetype(@PathVariable UUID archetypeId){
         return ResponseEntity.ok(archetypeService.publishArchetype(archetypeId));
     }
 }

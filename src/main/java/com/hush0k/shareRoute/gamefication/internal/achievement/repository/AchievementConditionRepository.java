@@ -8,6 +8,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface AchievementConditionRepository extends JpaRepository<AchievementCondition, Long> {
+public interface AchievementConditionRepository extends JpaRepository<AchievementCondition, UUID> {
     Optional<AchievementCondition> findByAchievementId(UUID achievementId);
 }

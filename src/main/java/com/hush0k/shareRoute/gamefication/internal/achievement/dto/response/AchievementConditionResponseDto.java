@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public record AchievementConditionResponseDto(
-        Long id,
+        UUID id,
         ConditionType conditionType,
         Long numberOfAction,
         Achievement achievement,

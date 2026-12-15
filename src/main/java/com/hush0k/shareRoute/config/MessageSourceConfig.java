@@ -18,9 +18,10 @@ public class MessageSourceConfig {
                 "classpath:messages/auth-messages",
                 "classpath:messages/gamefication-messages",
                 "classpath:messages/geography-messages",
-                "classpath:messages/post-messages"
-                // сюда будешь добавлять по мере появления модулей:
-                // "classpath:messages/route-messages"
+                "classpath:messages/post-messages",
+                "classpath:messages/route-messages",
+                "classpath:messages/media-messages"
+                // сюда будешь добавлять по мере появления модулей
         );
         source.setDefaultEncoding("UTF-8");
         source.setDefaultLocale(java.util.Locale.ENGLISH); // fallback, если Accept-Language не kk/en

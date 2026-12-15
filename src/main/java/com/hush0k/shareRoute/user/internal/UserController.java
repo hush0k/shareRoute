@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.user.internal;
 
+import com.hush0k.shareRoute.auth.CurrentUser;
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.user.internal.domain.User;
 import com.hush0k.shareRoute.user.internal.dto.request.UserCreateDto;
@@ -8,6 +9,7 @@ import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.user.internal.dto.response.UserResponseDto;
 import com.hush0k.shareRoute.user.internal.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -17,8 +19,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.UUID;
 
@@ -86,5 +91,21 @@ public class UserController {
     public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Upload / replace my avatar (auto-compressed, old one is deleted from storage)")
+    @ApiResponse(responseCode = "400", description = "Invalid image",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<UserResponseDto> updateAvatar(
+            @RequestParam("file") MultipartFile file,
+            @Parameter(hidden = true) @CurrentUser UUID userId) {
+        return ResponseEntity.ok(userService.updateAvatar(userId, file));
+    }
+
+    @DeleteMapping("/me/avatar")
+    @Operation(summary = "Remove my avatar")
+    public ResponseEntity<UserResponseDto> deleteAvatar(@Parameter(hidden = true) @CurrentUser UUID userId) {
+        return ResponseEntity.ok(userService.deleteAvatar(userId));
     }
 }

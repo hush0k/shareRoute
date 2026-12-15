@@ -39,7 +39,7 @@ public class UserArchetypeController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<UserArchetypeResponseDto> createUserArchetype(
             @Parameter(hidden = true) @CurrentUser UUID userId,
-            @PathVariable Long archetypeId,
+            @PathVariable UUID archetypeId,
             @Valid @RequestBody UserArchetypeCreateDto dto) {
         UserArchetypeResponseDto created = userArchetypeService.createUserArchetype(dto, userId, archetypeId);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
@@ -50,7 +50,7 @@ public class UserArchetypeController {
     @ApiResponse(responseCode = "404", description = "User archetype not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<UserArchetypeResponseDto> updateUserArchetype(
-            @PathVariable Long userArchetypeId,
+            @PathVariable UUID userArchetypeId,
             @Valid @RequestBody UserArchetypeUpdateDto dto) {
         return ResponseEntity.ok(userArchetypeService.updateUserArchetype(dto, userArchetypeId));
     }
@@ -59,7 +59,7 @@ public class UserArchetypeController {
     @Operation(summary = "Delete a user archetype")
     @ApiResponse(responseCode = "404", description = "User archetype not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<Void> deleteUserArchetype(@PathVariable Long userArchetypeId) {
+    public ResponseEntity<Void> deleteUserArchetype(@PathVariable UUID userArchetypeId) {
         userArchetypeService.deleteUserArchetype(userArchetypeId);
         return ResponseEntity.noContent().build();
     }
@@ -68,7 +68,7 @@ public class UserArchetypeController {
     @Operation(summary = "Get a user archetype by id")
     @ApiResponse(responseCode = "404", description = "User archetype not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    public ResponseEntity<UserArchetypeResponseDto> getUserArchetype(@PathVariable Long userArchetypeId) {
+    public ResponseEntity<UserArchetypeResponseDto> getUserArchetype(@PathVariable UUID userArchetypeId) {
         return ResponseEntity.ok(userArchetypeService.getUserArchetypeById(userArchetypeId));
     }
 
@@ -85,7 +85,7 @@ public class UserArchetypeController {
     @PatchMapping("/{userArchetypeId}/unlock")
     @Operation(summary = "Unlock user archetype")
     public ResponseEntity<UserArchetypeResponseDto> unlockUserArchetype(
-            @PathVariable Long userArchetypeId,
+            @PathVariable UUID userArchetypeId,
             @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
         return ResponseEntity.ok(userArchetypeService.unlockUserArchetype(userId, userArchetypeId));

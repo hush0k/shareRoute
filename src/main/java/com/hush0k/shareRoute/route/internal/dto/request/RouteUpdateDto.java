@@ -1,0 +1,40 @@
+package com.hush0k.shareRoute.route.internal.dto.request;
+
+import com.hush0k.shareRoute.route.internal.dto.CoordinateDto;
+import com.hush0k.shareRoute.route.internal.enums.Difficulty;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+public record RouteUpdateDto(
+
+        @Size(min = 1, max = 255)
+        String name,
+
+        Difficulty difficulty,
+
+        UUID countryId,
+
+        UUID cityId,
+
+        LocalDate startedAt,
+
+        LocalDate endedAt,
+
+        @Positive
+        Integer travelersCount,
+
+        @PositiveOrZero
+        BigDecimal distanceKilometers,
+
+        @Size(min = 2, max = 10000)
+        List<@NotNull @Valid CoordinateDto> path,
+
+        @Size(max = 5000)
+        String description
+
+) {}

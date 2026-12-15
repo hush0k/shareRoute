@@ -10,4 +10,10 @@ public interface GeographyLookupPort {
      * @return the resolved country id, or null if both arguments are null
      */
     UUID resolveCountryId(UUID countryId, UUID cityId);
+
+    /**
+     * Countries and cities whose name in {@code language} contains {@code query} (case-insensitive).
+     * Countries come first, then cities; at most {@code limit} items are returned, {@code total} counts all matches.
+     */
+    PlaceSearchResult searchPlaces(String query, String language, int limit);
 }

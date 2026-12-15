@@ -14,6 +14,7 @@ public record PostResponseDto(
         UUID cityId,
         String content,
         List<String> imgUrls,
+        List<String> imgThumbUrls,
         int sharedCount,
         int exp,
         Instant createdAt,
