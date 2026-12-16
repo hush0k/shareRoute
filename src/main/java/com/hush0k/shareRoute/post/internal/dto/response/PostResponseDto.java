@@ -16,6 +16,8 @@ public record PostResponseDto(
         List<String> imgUrls,
         List<String> imgThumbUrls,
         int sharedCount,
+        long likesCount,
+        boolean likedByMe,
         int exp,
         Instant createdAt,
         Instant updatedAt

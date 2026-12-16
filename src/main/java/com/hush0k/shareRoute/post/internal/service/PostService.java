@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -40,6 +41,7 @@ public class PostService {
     private final PostMapper postMapper;
     private final UserLookupPort userLookupPort;
     private final ImageStorage imageStorage;
+    private final PostLikeService postLikeService;
 
     private static final int MAX_IMAGES_PER_POST = 10;
 
@@ -47,7 +49,7 @@ public class PostService {
         imageStorage.requireOwnedUrls(postCreateDto.imgUrls(), userId);
         UserBriefDto author = userLookupPort.getUserById(userId);
         Post saved = postRepository.save(postMapper.toPost(postCreateDto, userId));
-        return postMapper.toPostResponseDto(saved, author);
+        return postMapper.toPostResponseDto(saved, author, 0, false);
     }
 
 
@@ -56,7 +58,7 @@ public class PostService {
         checkOwner(post, userId);
         UserBriefDto author = userLookupPort.getUserById(userId);
         postMapper.updatePostFromDto(postUpdateDto, post);
-        return postMapper.toPostResponseDto(post, author);
+        return toResponse(post, author, userId);
     }
 
     public void deletePost(UUID postId, UUID userId) {
@@ -76,7 +78,7 @@ public class PostService {
         }
         List<StoredImage> stored = imageStorage.uploadAll(files, ImageFolder.POSTS, userId);
         stored.forEach(img -> post.getImgUrls().add(img.fullUrl()));
-        return postMapper.toPostResponseDto(post, userLookupPort.getUserById(userId));
+        return toResponse(post, userLookupPort.getUserById(userId), userId);
     }
 
     public PostResponseDto removeImage(UUID postId, String imgUrl, UUID userId) {
@@ -86,24 +88,34 @@ public class PostService {
             throw new PostImageNotFoundException(postId);
         }
         imageStorage.deleteAfterCommit(List.of(imgUrl));
-        return postMapper.toPostResponseDto(post, userLookupPort.getUserById(userId));
+        return toResponse(post, userLookupPort.getUserById(userId), userId);
     }
 
     @Transactional(readOnly = true)
-    public PostResponseDto getPost(UUID postId) {
+    public PostResponseDto getPost(UUID postId, UUID viewerId) {
         Post post = postIsExist(postId);
         UserBriefDto author = userLookupPort.getUserById(post.getUserId());
-        return postMapper.toPostResponseDto(post, author);
+        return toResponse(post, author, viewerId);
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<PostResponseDto> getPosts(Pageable pageable) {
+    public PageResponse<PostResponseDto> getPosts(Pageable pageable, UUID viewerId) {
         Page<Post> posts = postRepository.findAll(pageable);
         List<UUID> authorIds = posts.stream().map(Post::getUserId).distinct().toList();
 
         Map<UUID, UserBriefDto> authors = userLookupPort.findBriefByUserId(authorIds).stream()
                 .collect(Collectors.toMap(UserBriefDto::id, Function.identity()));
-        return PageResponse.of(posts.map(post -> postMapper.toPostResponseDto(post, authors.get(post.getUserId()))));
+        List<UUID> postIds = posts.stream().map(Post::getId).toList();
+        Map<UUID, Long> likeCounts = postLikeService.countLikes(postIds);
+        Set<UUID> liked = postLikeService.likedAmong(postIds, viewerId);
+        return PageResponse.of(posts.map(post -> postMapper.toPostResponseDto(
+                post, authors.get(post.getUserId()), likeCounts.getOrDefault(post.getId(), 0L),
+                liked.contains(post.getId()))));
+    }
+
+    private PostResponseDto toResponse(Post post, UserBriefDto author, UUID viewerId) {
+        return postMapper.toPostResponseDto(post, author,
+                postLikeService.countLikes(post.getId()), postLikeService.isLikedBy(post.getId(), viewerId));
     }
 
     private void checkOwner(Post post, UUID userId) {

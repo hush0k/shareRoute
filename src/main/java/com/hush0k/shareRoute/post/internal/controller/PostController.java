@@ -6,7 +6,13 @@ import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.post.internal.dto.request.PostCreateDto;
 import com.hush0k.shareRoute.post.internal.dto.request.PostUpdateDto;
 import com.hush0k.shareRoute.post.internal.dto.response.PostResponseDto;
+import com.hush0k.shareRoute.post.internal.dto.response.PostLikeStateDto;
+import com.hush0k.shareRoute.post.internal.service.PostLikeService;
 import com.hush0k.shareRoute.post.internal.service.PostService;
+import com.hush0k.shareRoute.auth.AuthenticatedUser;
+import com.hush0k.shareRoute.user.UserBriefDto;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.PutMapping;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -41,6 +47,7 @@ import java.util.UUID;
 public class PostController {
 
     private final PostService postService;
+    private final PostLikeService postLikeService;
 
     @PostMapping
     @Operation(summary = "Create a post model")
@@ -58,7 +65,7 @@ public class PostController {
     public ResponseEntity<PostResponseDto> getPost(
             @PathVariable UUID postId
     ) {
-        return ResponseEntity.ok(postService.getPost(postId));
+        return ResponseEntity.ok(postService.getPost(postId, viewerId()));
     }
 
     @GetMapping
@@ -66,7 +73,7 @@ public class PostController {
     public ResponseEntity<PageResponse<PostResponseDto>> getPosts(
             Pageable pageable
     ) {
-        return ResponseEntity.ok(postService.getPosts(pageable));
+        return ResponseEntity.ok(postService.getPosts(pageable, viewerId()));
     }
 
     @PatchMapping("/{postId}")
@@ -121,5 +128,44 @@ public class PostController {
             @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
         return ResponseEntity.ok(postService.removeImage(postId, url, userId));
+    }
+
+    @PutMapping("/{postId}/like")
+    @Operation(summary = "Like a post", description = "Idempotent: liking an already liked post changes nothing")
+    @ApiResponse(responseCode = "404", description = "Post not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PostLikeStateDto> likePost(
+            @PathVariable UUID postId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postLikeService.like(postId, userId));
+    }
+
+    @DeleteMapping("/{postId}/like")
+    @Operation(summary = "Remove your like from a post", description = "Idempotent: succeeds even if the post was not liked")
+    @ApiResponse(responseCode = "404", description = "Post not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PostLikeStateDto> unlikePost(
+            @PathVariable UUID postId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postLikeService.unlike(postId, userId));
+    }
+
+    @GetMapping("/{postId}/likes")
+    @Operation(summary = "Get the users who liked a post (newest first by default paging order)")
+    @ApiResponse(responseCode = "404", description = "Post not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PageResponse<UserBriefDto>> getLikes(
+            @PathVariable UUID postId,
+            Pageable pageable
+    ) {
+        return ResponseEntity.ok(postLikeService.getLikers(postId, pageable));
+    }
+
+    /** Viewer id for public endpoints: null when the caller is anonymous. */
+    private static UUID viewerId() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getPrincipal() instanceof AuthenticatedUser u ? u.userId() : null;
     }
 }
