@@ -202,4 +202,52 @@ class CommentServiceTest {
 
         verify(commentRepository).delete(c);
     }
+
+    // ---- comments count ----
+
+    @Test
+    void creatingCommentIncrementsPostCount() {
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+        saved();
+
+        service.create(postId, new CommentCreateDto("hi", null, null), userId);
+
+        verify(eventPublisher).publishEvent(new com.hush0k.shareRoute.common.event.CommentCountChangedEvent(
+                com.hush0k.shareRoute.common.event.CommentCountChangedEvent.Target.POST, postId, 1));
+    }
+
+    @Test
+    void creatingCommentIncrementsRouteCount() {
+        when(routeLookupPort.findAuthorId(routeId)).thenReturn(Optional.of(postAuthorId));
+        saved();
+
+        service.createOnRoute(routeId, new CommentCreateDto("hi", null, null), userId);
+
+        verify(eventPublisher).publishEvent(new com.hush0k.shareRoute.common.event.CommentCountChangedEvent(
+                com.hush0k.shareRoute.common.event.CommentCountChangedEvent.Target.ROUTE, routeId, 1));
+    }
+
+    @Test
+    void deletingTopLevelCommentDecrementsByItselfPlusReplies() {
+        Comment c = Comment.builder().id(UUID.randomUUID()).postId(postId).userId(userId).build();
+        when(commentRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(commentRepository.countByParentId(c.getId())).thenReturn(3L);
+
+        service.delete(c.getId(), userId);
+
+        verify(eventPublisher).publishEvent(new com.hush0k.shareRoute.common.event.CommentCountChangedEvent(
+                com.hush0k.shareRoute.common.event.CommentCountChangedEvent.Target.POST, postId, -4));
+    }
+
+    @Test
+    void deletingReplyDecrementsByOne() {
+        Comment c = Comment.builder().id(UUID.randomUUID()).routeId(routeId).parentId(UUID.randomUUID()).userId(userId).build();
+        when(commentRepository.findById(c.getId())).thenReturn(Optional.of(c));
+
+        service.delete(c.getId(), userId);
+
+        verify(eventPublisher).publishEvent(new com.hush0k.shareRoute.common.event.CommentCountChangedEvent(
+                com.hush0k.shareRoute.common.event.CommentCountChangedEvent.Target.ROUTE, routeId, -1));
+        verify(commentRepository, never()).countByParentId(any());
+    }
 }

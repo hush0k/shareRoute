@@ -26,6 +26,10 @@ public class Post {
     @Column(name = "user_id")
     UUID userId;
 
+    /** Maintained by CommentCountChangedEvent listeners; JPA never writes it. */
+    @Column(name = "comments_count", insertable = false, updatable = false)
+    long commentsCount;
+
     @Column(name = "client_id", updatable = false)
     UUID clientId;
 

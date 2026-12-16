@@ -28,6 +28,8 @@ public record RouteResponseDto(
         double ratingAverage,
         long ratingsCount,
         Integer myRating,
+        /** Comments on the route, replies included. */
+        long commentsCount,
         Instant createdAt,
         Instant updatedAt
 

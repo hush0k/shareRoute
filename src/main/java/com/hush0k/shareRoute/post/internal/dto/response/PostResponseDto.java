@@ -18,6 +18,8 @@ public record PostResponseDto(
         List<String> imgThumbUrls,
         int sharedCount,
         long likesCount,
+        /** Comments on the post, replies included. */
+        long commentsCount,
         boolean likedByMe,
         int exp,
         Instant createdAt,

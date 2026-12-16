@@ -12,6 +12,7 @@ import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentExce
 import com.hush0k.shareRoute.comment.internal.enums.CommentSort;
 import com.hush0k.shareRoute.comment.internal.repository.CommentLikeRepository;
 import com.hush0k.shareRoute.comment.internal.repository.CommentRepository;
+import com.hush0k.shareRoute.common.event.CommentCountChangedEvent;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.post.PostLookupPort;
 import com.hush0k.shareRoute.route.RouteLookupPort;
@@ -99,6 +100,7 @@ public class CommentService {
                 .content(dto.content().strip())
                 .build());
         eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.COMMENT_CREATED));
+        publishCountChange(saved, 1);
         return toResponses(List.of(saved), userId).get(0);
     }
 
@@ -124,7 +126,10 @@ public class CommentService {
             log.warn("User {} tried to delete comment {} of user {}", userId, commentId, comment.getUserId());
             throw new CommentAccessDeniedException(commentId);
         }
+        // deleting a top-level comment cascades to its replies
+        int removed = 1 + (comment.getParentId() == null ? (int) commentRepository.countByParentId(commentId) : 0);
         commentRepository.delete(comment);
+        publishCountChange(comment, -removed);
         eventPublisher.publishEvent(ExpEvent.revoke(comment.getUserId(), ExpReward.COMMENT_CREATED));
         eventPublisher.publishEvent(new EntityDeletedEvent(comment.getUserId(), EntityDeletedEvent.Type.COMMENT, commentId));
     }
@@ -214,5 +219,12 @@ public class CommentService {
             log.warn("Route with id {} not found", routeId);
             return new CommentRouteNotFoundException(routeId);
         });
+    }
+
+    private void publishCountChange(Comment comment, int delta) {
+        CommentCountChangedEvent event = comment.getPostId() != null
+                ? new CommentCountChangedEvent(CommentCountChangedEvent.Target.POST, comment.getPostId(), delta)
+                : new CommentCountChangedEvent(CommentCountChangedEvent.Target.ROUTE, comment.getRouteId(), delta);
+        eventPublisher.publishEvent(event);
     }
 }

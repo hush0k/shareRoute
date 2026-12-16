@@ -37,6 +37,8 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
 
     long countByPostId(UUID postId);
 
+    long countByParentId(UUID parentId);
+
     Optional<Comment> findByUserIdAndClientId(UUID userId, UUID clientId);
 
     @Query("select c.id from Comment c where c.userId = :userId and c.updatedAt > :since")

@@ -4,6 +4,7 @@ import com.hush0k.shareRoute.route.internal.domain.Route;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -18,6 +19,11 @@ import java.util.UUID;
 public interface RouteRepository extends JpaRepository<Route, UUID> {
 
     Page<Route> findByUserId(UUID userId, Pageable pageable);
+
+    @Modifying
+    @Query(value = "update route.route set comments_count = greatest(0, comments_count + :delta) where id = :id",
+            nativeQuery = true)
+    int addToCommentsCount(@Param("id") UUID id, @Param("delta") int delta);
 
     Optional<Route> findByUserIdAndClientId(UUID userId, UUID clientId);
 
