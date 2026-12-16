@@ -24,6 +24,10 @@ public class Comment {
     @Column(name = "post_id")
     private UUID postId;
 
+    /** Route this comment is on; exactly one of postId / routeId is set. */
+    @Column(name = "route_id")
+    private UUID routeId;
+
     @Column(name = "user_id")
     private UUID userId;
 

@@ -25,6 +25,14 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
             countQuery = "select count(c) from Comment c where c.postId = :postId and c.parentId is null")
     Page<Comment> findTopLevelByPostIdPopular(@Param("postId") UUID postId, Pageable pageable);
 
+    Page<Comment> findAllByRouteIdAndParentIdIsNull(UUID routeId, Pageable pageable);
+
+    /** Top-level comments of a route, most liked first, then newest; the sort of {@code pageable} is ignored. */
+    @Query(value = "select c from Comment c where c.routeId = :routeId and c.parentId is null " +
+            "order by (select count(l) from CommentLike l where l.commentId = c.id) desc, c.createdAt desc",
+            countQuery = "select count(c) from Comment c where c.routeId = :routeId and c.parentId is null")
+    Page<Comment> findTopLevelByRouteIdPopular(@Param("routeId") UUID routeId, Pageable pageable);
+
     Page<Comment> findAllByParentId(UUID parentId, Pageable pageable);
 
     long countByPostId(UUID postId);

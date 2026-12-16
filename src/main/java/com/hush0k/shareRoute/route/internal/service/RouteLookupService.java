@@ -53,6 +53,11 @@ public class RouteLookupService implements RouteLookupPort {
     }
 
     @Override
+    public java.util.Optional<UUID> findAuthorId(UUID routeId) {
+        return routeRepository.findById(routeId).map(Route::getUserId);
+    }
+
+    @Override
     public List<UUID> findIdsChangedSince(UUID userId, java.time.Instant since) {
         return routeRepository.findIdsChangedSince(userId, since);
     }

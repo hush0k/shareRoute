@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface RouteLookupPort {
@@ -18,6 +19,9 @@ public interface RouteLookupPort {
 
     /** Number of routes per city id; cities without routes are absent. */
     Map<UUID, Long> countByCityIds(Collection<UUID> cityIds);
+
+    /** Author of the route, or empty when the route does not exist. */
+    Optional<UUID> findAuthorId(UUID routeId);
 
     /** Ids of the user's routes created or modified after {@code since}. */
     List<UUID> findIdsChangedSince(UUID userId, Instant since);

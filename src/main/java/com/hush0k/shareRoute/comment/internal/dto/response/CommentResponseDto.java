@@ -9,7 +9,10 @@ public record CommentResponseDto(
 
         UUID id,
         UUID clientId,
+        /** Set for comments on a post, null for comments on a route. */
         UUID postId,
+        /** Set for comments on a route, null for comments on a post. */
+        UUID routeId,
         /** Top-level comment this one replies to; null for top-level comments. */
         UUID parentId,
         UserBriefDto user,

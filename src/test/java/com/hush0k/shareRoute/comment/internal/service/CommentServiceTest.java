@@ -38,6 +38,7 @@ class CommentServiceTest {
     @Mock CommentRepository commentRepository;
     @Mock com.hush0k.shareRoute.comment.internal.repository.CommentLikeRepository likeRepository;
     @Mock PostLookupPort postLookupPort;
+    @Mock com.hush0k.shareRoute.route.RouteLookupPort routeLookupPort;
     @Mock UserLookupPort userLookupPort;
     @Mock ApplicationEventPublisher eventPublisher;
 
@@ -156,5 +157,49 @@ class CommentServiceTest {
         assertThatThrownBy(() -> service.delete(c.getId(), userId))
                 .isInstanceOf(CommentAccessDeniedException.class);
         verify(commentRepository, never()).delete(any(Comment.class));
+    }
+
+    // ---- comments on routes ----
+
+    private final UUID routeId = UUID.randomUUID();
+
+    @Test
+    void createCommentOnRoute() {
+        when(routeLookupPort.findAuthorId(routeId)).thenReturn(Optional.of(postAuthorId));
+        saved();
+
+        CommentResponseDto dto = service.createOnRoute(routeId, new CommentCreateDto("nice", null, null), userId);
+
+        assertThat(dto.routeId()).isEqualTo(routeId);
+        assertThat(dto.postId()).isNull();
+        verify(eventPublisher).publishEvent(ExpEvent.award(userId, ExpReward.COMMENT_CREATED));
+    }
+
+    @Test
+    void routeMustExist() {
+        when(routeLookupPort.findAuthorId(routeId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.createOnRoute(routeId, new CommentCreateDto("x", null, null), userId))
+                .isInstanceOf(com.hush0k.shareRoute.comment.internal.exception.CommentRouteNotFoundException.class);
+    }
+
+    @Test
+    void cannotReplyToPostCommentOnRoute() {
+        Comment parent = Comment.builder().id(UUID.randomUUID()).postId(postId).userId(postAuthorId).build();
+        when(routeLookupPort.findAuthorId(routeId)).thenReturn(Optional.of(postAuthorId));
+        when(commentRepository.findById(parent.getId())).thenReturn(Optional.of(parent));
+
+        assertThatThrownBy(() -> service.createOnRoute(routeId, new CommentCreateDto("x", parent.getId(), null), userId))
+                .isInstanceOf(InvalidCommentParentException.class);
+    }
+
+    @Test
+    void routeAuthorCanDeleteForeignCommentOnRoute() {
+        Comment c = Comment.builder().id(UUID.randomUUID()).routeId(routeId).userId(userId).build();
+        when(commentRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(routeLookupPort.findAuthorId(routeId)).thenReturn(Optional.of(postAuthorId));
+
+        service.delete(c.getId(), postAuthorId);
+
+        verify(commentRepository).delete(c);
     }
 }

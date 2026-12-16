@@ -31,7 +31,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
-@Tag(name = "Comment", description = "Comments on posts and replies to comments")
+@Tag(name = "Comment", description = "Comments on posts and routes, and replies to comments")
 public class CommentController {
 
     private final CommentService commentService;
@@ -65,6 +65,36 @@ public class CommentController {
             @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
         return ResponseEntity.ok(commentService.getPostComments(postId, sort, pageable, userId));
+    }
+
+    @PostMapping("/route/{routeId}/comments")
+    @Operation(summary = "Comment on a route or reply to a comment",
+            description = "Same rules as comments on posts: replies are one level deep")
+    @ApiResponse(responseCode = "404", description = "Route or parent comment not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "400", description = "Invalid content or parent belongs to another route/post",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<CommentResponseDto> createOnRoute(
+            @PathVariable UUID routeId,
+            @Valid @RequestBody CommentCreateDto dto,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(commentService.createOnRoute(routeId, dto, userId));
+    }
+
+    @GetMapping("/route/{routeId}/comments")
+    @Operation(summary = "Top-level comments of a route, with repliesCount and likesCount",
+            description = "sort=recent (default) - newest first; sort=popular - most liked first. "
+                    + "The sort parameter of the paging is ignored.")
+    @ApiResponse(responseCode = "404", description = "Route not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PageResponse<CommentResponseDto>> getRouteComments(
+            @PathVariable UUID routeId,
+            @RequestParam(defaultValue = "recent") CommentSort sort,
+            @PageableDefault Pageable pageable,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(commentService.getRouteComments(routeId, sort, pageable, userId));
     }
 
     @GetMapping("/comment/{commentId}/replies")

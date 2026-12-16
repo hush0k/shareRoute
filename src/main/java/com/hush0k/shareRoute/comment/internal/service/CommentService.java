@@ -7,12 +7,14 @@ import com.hush0k.shareRoute.comment.internal.dto.response.CommentResponseDto;
 import com.hush0k.shareRoute.comment.internal.exception.CommentAccessDeniedException;
 import com.hush0k.shareRoute.comment.internal.exception.CommentNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.CommentPostNotFoundException;
+import com.hush0k.shareRoute.comment.internal.exception.CommentRouteNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentException;
 import com.hush0k.shareRoute.comment.internal.enums.CommentSort;
 import com.hush0k.shareRoute.comment.internal.repository.CommentLikeRepository;
 import com.hush0k.shareRoute.comment.internal.repository.CommentRepository;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.post.PostLookupPort;
+import com.hush0k.shareRoute.route.RouteLookupPort;
 import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.user.UserLookupPort;
 import com.hush0k.shareRoute.gamefication.ExpEvent;
@@ -32,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -47,6 +50,7 @@ public class CommentService {
     private final CommentRepository commentRepository;
     private final CommentLikeRepository likeRepository;
     private final PostLookupPort postLookupPort;
+    private final RouteLookupPort routeLookupPort;
     private final UserLookupPort userLookupPort;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -56,7 +60,16 @@ public class CommentService {
      */
     public CommentResponseDto create(UUID postId, CommentCreateDto dto, UUID userId) {
         requirePostAuthor(postId);
+        return doCreate(postId, null, dto, userId);
+    }
 
+    /** Same as {@link #create} but for a comment on a route. */
+    public CommentResponseDto createOnRoute(UUID routeId, CommentCreateDto dto, UUID userId) {
+        requireRouteAuthor(routeId);
+        return doCreate(null, routeId, dto, userId);
+    }
+
+    private CommentResponseDto doCreate(UUID postId, UUID routeId, CommentCreateDto dto, UUID userId) {
         if (dto.clientId() != null) {
             Optional<Comment> existing = commentRepository.findByUserIdAndClientId(userId, dto.clientId());
             if (existing.isPresent()) {
@@ -69,15 +82,17 @@ public class CommentService {
         if (dto.parentId() != null) {
             Comment parent = commentRepository.findById(dto.parentId())
                     .orElseThrow(() -> new CommentNotFoundException(dto.parentId()));
-            if (!parent.getPostId().equals(postId)) {
-                log.warn("Parent comment {} does not belong to post {}", parent.getId(), postId);
-                throw new InvalidCommentParentException(parent.getId(), postId);
+            if (!Objects.equals(parent.getPostId(), postId) || !Objects.equals(parent.getRouteId(), routeId)) {
+                UUID targetId = postId != null ? postId : routeId;
+                log.warn("Parent comment {} does not belong to {}", parent.getId(), targetId);
+                throw new InvalidCommentParentException(parent.getId(), targetId);
             }
             rootId = parent.getParentId() != null ? parent.getParentId() : parent.getId();
         }
 
         Comment saved = commentRepository.save(Comment.builder()
                 .postId(postId)
+                .routeId(routeId)
                 .userId(userId)
                 .parentId(rootId)
                 .clientId(dto.clientId())
@@ -101,8 +116,10 @@ public class CommentService {
     public void delete(UUID commentId, UUID userId) {
         Comment comment = findComment(commentId);
         boolean isAuthor = comment.getUserId().equals(userId);
-        boolean isPostAuthor = postLookupPort.findAuthorId(comment.getPostId())
-                .map(userId::equals).orElse(false);
+        Optional<UUID> targetAuthor = comment.getPostId() != null
+                ? postLookupPort.findAuthorId(comment.getPostId())
+                : routeLookupPort.findAuthorId(comment.getRouteId());
+        boolean isPostAuthor = targetAuthor.map(userId::equals).orElse(false);
         if (!isAuthor && !isPostAuthor) {
             log.warn("User {} tried to delete comment {} of user {}", userId, commentId, comment.getUserId());
             throw new CommentAccessDeniedException(commentId);
@@ -120,6 +137,17 @@ public class CommentService {
         Page<Comment> page = sort == CommentSort.POPULAR
                 ? commentRepository.findTopLevelByPostIdPopular(postId, paging)
                 : commentRepository.findAllByPostIdAndParentIdIsNull(postId, paging);
+        return toPageResponse(page, paging, viewerId);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<CommentResponseDto> getRouteComments(UUID routeId, CommentSort sort, Pageable pageable, UUID viewerId) {
+        requireRouteAuthor(routeId);
+        Pageable paging = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                sort == CommentSort.POPULAR ? Sort.unsorted() : Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Comment> page = sort == CommentSort.POPULAR
+                ? commentRepository.findTopLevelByRouteIdPopular(routeId, paging)
+                : commentRepository.findAllByRouteIdAndParentIdIsNull(routeId, paging);
         return toPageResponse(page, paging, viewerId);
     }
 
@@ -160,7 +188,7 @@ public class CommentService {
         Set<UUID> liked = viewerId == null ? Set.of() : likeRepository.findLikedCommentIds(viewerId, ids);
 
         return comments.stream()
-                .map(c -> new CommentResponseDto(c.getId(), c.getClientId(), c.getPostId(), c.getParentId(),
+                .map(c -> new CommentResponseDto(c.getId(), c.getClientId(), c.getPostId(), c.getRouteId(), c.getParentId(),
                         users.get(c.getUserId()), c.getContent(), replies.getOrDefault(c.getId(), 0L),
                         likes.getOrDefault(c.getId(), 0L), liked.contains(c.getId()),
                         c.getCreatedAt(), c.getUpdatedAt()))
@@ -178,6 +206,13 @@ public class CommentService {
         postLookupPort.findAuthorId(postId).orElseThrow(() -> {
             log.warn("Post with id {} not found", postId);
             return new CommentPostNotFoundException(postId);
+        });
+    }
+
+    private void requireRouteAuthor(UUID routeId) {
+        routeLookupPort.findAuthorId(routeId).orElseThrow(() -> {
+            log.warn("Route with id {} not found", routeId);
+            return new CommentRouteNotFoundException(routeId);
         });
     }
 }

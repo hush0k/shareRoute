@@ -8,6 +8,7 @@ import com.hush0k.shareRoute.auth.internal.exception.UserWithNicknameAlreadyExis
 import com.hush0k.shareRoute.comment.internal.exception.CommentAccessDeniedException;
 import com.hush0k.shareRoute.comment.internal.exception.CommentNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.CommentPostNotFoundException;
+import com.hush0k.shareRoute.comment.internal.exception.CommentRouteNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentException;
 import com.hush0k.shareRoute.companion.internal.exception.DuplicateJoinRequestException;
 import com.hush0k.shareRoute.companion.internal.exception.OwnTripRequestException;
@@ -441,6 +442,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
                 HttpStatus.NOT_FOUND.value(),
                 "COMMENT_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(CommentRouteNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCommentRouteNotFound(CommentRouteNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "COMMENT_ROUTE_NOT_FOUND",
                 resolve(ex),
                 Instant.now(),
                 request.getRequestURI(),
