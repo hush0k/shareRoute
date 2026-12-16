@@ -36,6 +36,10 @@ public class UserAchievement {
     @Column(name = "is_achieved")
     private Boolean isAchieved = false;
 
+    @Builder.Default
+    @Column(name = "is_seen", nullable = false)
+    private Boolean seen = false;
+
     @Column(name = "achieved_at")
     private Instant achievedAt;
 

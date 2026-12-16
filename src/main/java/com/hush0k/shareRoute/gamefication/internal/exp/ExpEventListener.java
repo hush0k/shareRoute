@@ -26,6 +26,7 @@ public class ExpEventListener {
 
     private final UserExpPort userExpPort;
     private final RankRepository rankRepository;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -39,6 +40,7 @@ public class ExpEventListener {
             UUID rankId = rankRepository.findFirstByExpLessThanEqualOrderByExpDesc(total.getAsInt())
                     .map(Rank::getId).orElse(null);
             userExpPort.setRank(event.userId(), rankId);
+            events.publishEvent(new ExpTotalChangedEvent(event.userId(), total.getAsInt()));
             log.info("User {} exp {} ({}) -> total {}, rank {}",
                     event.userId(), event.delta(), event.reward(), total.getAsInt(), rankId);
         } catch (Exception e) {

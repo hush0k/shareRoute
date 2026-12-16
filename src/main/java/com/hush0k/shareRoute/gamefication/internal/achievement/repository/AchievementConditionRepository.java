@@ -9,5 +9,8 @@ import java.util.UUID;
 
 @Repository
 public interface AchievementConditionRepository extends JpaRepository<AchievementCondition, UUID> {
+    @org.springframework.data.jpa.repository.Query("select c from AchievementCondition c join fetch c.achievement where c.conditionType = :type")
+    java.util.List<AchievementCondition> findAllByType(@org.springframework.data.repository.query.Param("type") com.hush0k.shareRoute.gamefication.internal.achievement.enums.ConditionType type);
+
     Optional<AchievementCondition> findByAchievementId(UUID achievementId);
 }

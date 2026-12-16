@@ -4,5 +4,8 @@ public enum ConditionType {
     POST,
     FRIENDS,
     ROUTE,
-    DAILY_ENTRANCE
+    DAILY_ENTRANCE,
+    COMMENT,
+    LIKE_RECEIVED,
+    EXP
 }

@@ -25,6 +25,7 @@ class ExpEventListenerTest {
 
     @Mock UserExpPort userExpPort;
     @Mock RankRepository rankRepository;
+    @Mock org.springframework.context.ApplicationEventPublisher events;
     @InjectMocks ExpEventListener listener;
 
     private final UUID userId = UUID.randomUUID();
