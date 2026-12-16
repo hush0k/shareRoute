@@ -6,6 +6,9 @@ spring:
     url: jdbc:postgresql://localhost:${DB_PORT:5432}/${DB_NAME}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
 
   servlet:
     multipart:
@@ -19,6 +22,10 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 2
 
 management:
   endpoints:
@@ -39,9 +46,8 @@ jwt:
 
 logging:
   level:
-    com.hush0k.shareRoute: DEBUG
-    org.springframework.modulith: DEBUG
-    org.springframework.transaction: DEBUG
+    root: WARN
+    com.hush0k.shareRoute: INFO
 
 # Cloudflare R2 (хранилище фото)
 cloudflare:
@@ -60,4 +66,4 @@ media:
     full-quality: 0.82
     max-pixels: 25000000     # защита от decompression bomb / OOM (25 МП ≈ 100 МБ в памяти)
     native-formats-enabled: ${MEDIA_NATIVE_FORMATS:true}  # HEIC/AVIF/WebP через libheif/libwebp; false = аварийно отключить
-    max-concurrent: 2        # сколько фото одновременно сжимается
+    max-concurrent: 1        # сколько фото одновременно сжимается
