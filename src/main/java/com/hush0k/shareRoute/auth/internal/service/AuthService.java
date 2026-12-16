@@ -18,6 +18,7 @@ import com.hush0k.shareRoute.auth.internal.repository.RefreshRepository;
 import com.hush0k.shareRoute.geography.GeographyLookupPort;
 import com.hush0k.shareRoute.user.UserLookupPort;
 import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,6 +34,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -54,6 +56,14 @@ public class AuthService {
     private final LoginAttemptService loginAttemptService;
     private final TokenBlacklistService blacklistService;
     private final MeterRegistry meterRegistry;
+
+    private static final List<String> AUTH_EVENTS =
+            List.of("registered", "login_success", "login_failed", "login_blocked", "logout");
+
+    @PostConstruct
+    void registerCounters() {
+        AUTH_EVENTS.forEach(event -> meterRegistry.counter("joltap.auth", "event", event));
+    }
 
     public void register(RegisterDataDto dto, String languageCode) {
         if (userService.isEmailExists(dto.email())) {
