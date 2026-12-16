@@ -8,6 +8,7 @@ import java.util.UUID;
 public record CommentResponseDto(
 
         UUID id,
+        UUID clientId,
         UUID postId,
         /** Top-level comment this one replies to; null for top-level comments. */
         UUID parentId,

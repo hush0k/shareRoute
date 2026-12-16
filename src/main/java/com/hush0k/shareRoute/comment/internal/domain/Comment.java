@@ -31,6 +31,9 @@ public class Comment {
     @Column(name = "parent_id")
     private UUID parentId;
 
+    @Column(name = "client_id", updatable = false)
+    private UUID clientId;
+
     @Column(name = "content")
     private String content;
 

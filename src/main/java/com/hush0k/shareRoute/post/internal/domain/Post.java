@@ -26,6 +26,9 @@ public class Post {
     @Column(name = "user_id")
     UUID userId;
 
+    @Column(name = "client_id", updatable = false)
+    UUID clientId;
+
     @Column(name = "city_id")
     UUID cityId;
 

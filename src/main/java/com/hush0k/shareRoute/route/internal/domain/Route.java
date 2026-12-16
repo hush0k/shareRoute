@@ -29,6 +29,9 @@ public class Route {
     @Column(name = "user_id", nullable = false, updatable = false)
     private UUID userId;
 
+    @Column(name = "client_id", updatable = false)
+    private UUID clientId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "difficulty")
     private Difficulty difficulty;

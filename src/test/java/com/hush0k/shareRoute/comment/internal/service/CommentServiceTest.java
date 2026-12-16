@@ -56,11 +56,27 @@ class CommentServiceTest {
         when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
         saved();
 
-        CommentResponseDto dto = service.create(postId, new CommentCreateDto("  hi  ", null), userId);
+        CommentResponseDto dto = service.create(postId, new CommentCreateDto("  hi  ", null, null), userId);
 
         assertThat(dto.content()).isEqualTo("hi");
         assertThat(dto.parentId()).isNull();
         verify(eventPublisher).publishEvent(ExpEvent.award(userId, ExpReward.COMMENT_CREATED));
+    }
+
+    @Test
+    void resendingSameClientIdReturnsExistingCommentWithoutNewExp() {
+        UUID clientId = UUID.randomUUID();
+        Comment existing = Comment.builder().id(UUID.randomUUID()).postId(postId).userId(userId)
+                .clientId(clientId).content("hi").build();
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+        when(commentRepository.findByUserIdAndClientId(userId, clientId)).thenReturn(Optional.of(existing));
+
+        CommentResponseDto dto = service.create(postId, new CommentCreateDto("hi", null, clientId), userId);
+
+        assertThat(dto.id()).isEqualTo(existing.getId());
+        assertThat(dto.clientId()).isEqualTo(clientId);
+        verify(commentRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -71,7 +87,7 @@ class CommentServiceTest {
         when(commentRepository.findById(reply.getId())).thenReturn(Optional.of(reply));
         saved();
 
-        service.create(postId, new CommentCreateDto("re", reply.getId()), userId);
+        service.create(postId, new CommentCreateDto("re", reply.getId(), null), userId);
 
         ArgumentCaptor<Comment> captor = ArgumentCaptor.forClass(Comment.class);
         verify(commentRepository).save(captor.capture());
@@ -82,7 +98,7 @@ class CommentServiceTest {
     void createRejectsMissingPost() {
         when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", null), userId))
+        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", null, null), userId))
                 .isInstanceOf(CommentPostNotFoundException.class);
         verify(commentRepository, never()).save(any());
     }
@@ -93,7 +109,7 @@ class CommentServiceTest {
         when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
         when(commentRepository.findById(parent.getId())).thenReturn(Optional.of(parent));
 
-        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", parent.getId()), userId))
+        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", parent.getId(), null), userId))
                 .isInstanceOf(InvalidCommentParentException.class);
     }
 
@@ -103,7 +119,7 @@ class CommentServiceTest {
         when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
         when(commentRepository.findById(parentId)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", parentId), userId))
+        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", parentId, null), userId))
                 .isInstanceOf(CommentNotFoundException.class);
     }
 
@@ -126,6 +142,8 @@ class CommentServiceTest {
 
         verify(commentRepository).delete(c);
         verify(eventPublisher).publishEvent(ExpEvent.revoke(userId, ExpReward.COMMENT_CREATED));
+        verify(eventPublisher).publishEvent(new com.hush0k.shareRoute.common.event.EntityDeletedEvent(
+                userId, com.hush0k.shareRoute.common.event.EntityDeletedEvent.Type.COMMENT, c.getId()));
     }
 
     @Test

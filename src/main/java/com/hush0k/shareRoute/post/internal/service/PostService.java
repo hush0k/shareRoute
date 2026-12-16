@@ -19,6 +19,7 @@ import com.hush0k.shareRoute.user.UserLookupPort;
 import com.hush0k.shareRoute.gamefication.ExpEvent;
 import com.hush0k.shareRoute.gamefication.ExpReward;
 import org.springframework.context.ApplicationEventPublisher;
+import com.hush0k.shareRoute.common.event.EntityDeletedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -50,6 +52,13 @@ public class PostService {
     private static final int MAX_IMAGES_PER_POST = 10;
 
     public PostResponseDto createPost(PostCreateDto postCreateDto, UUID userId) {
+        if (postCreateDto.clientId() != null) {
+            Optional<Post> existing = postRepository.findByUserIdAndClientId(userId, postCreateDto.clientId());
+            if (existing.isPresent()) {
+                log.info("Post with clientId {} already exists, returning it", postCreateDto.clientId());
+                return toResponse(existing.get(), userLookupPort.getUserById(userId), userId);
+            }
+        }
         imageStorage.requireOwnedUrls(postCreateDto.imgUrls(), userId);
         UserBriefDto author = userLookupPort.getUserById(userId);
         Post saved = postRepository.save(postMapper.toPost(postCreateDto, userId));
@@ -72,6 +81,7 @@ public class PostService {
         List<String> imgUrls = List.copyOf(post.getImgUrls());
         postRepository.delete(post);
         eventPublisher.publishEvent(ExpEvent.revoke(userId, ExpReward.POST_CREATED));
+        eventPublisher.publishEvent(new EntityDeletedEvent(userId, EntityDeletedEvent.Type.POST, postId));
         imageStorage.deleteAfterCommit(imgUrls);
     }
 

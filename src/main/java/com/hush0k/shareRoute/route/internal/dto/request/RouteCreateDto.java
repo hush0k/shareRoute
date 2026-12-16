@@ -35,6 +35,9 @@ public record RouteCreateDto(
         List<@NotNull @Valid CoordinateDto> path,
 
         @Size(max = 5000)
-        String description
+        String description,
+
+        /** Client-generated id for offline use: resending the same clientId returns the already created route. */
+        UUID clientId
 
 ) {}

@@ -8,7 +8,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
+import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,6 +18,11 @@ import java.util.UUID;
 public interface RouteRepository extends JpaRepository<Route, UUID> {
 
     Page<Route> findByUserId(UUID userId, Pageable pageable);
+
+    Optional<Route> findByUserIdAndClientId(UUID userId, UUID clientId);
+
+    @Query("select r.id from Route r where r.userId = :userId and r.updatedAt > :since")
+    List<UUID> findIdsChangedSince(@Param("userId") UUID userId, @Param("since") Instant since);
 
     @Query(value = "select r from Route r where lower(r.name) like lower(concat('%', :q, '%')) " +
             "order by case when lower(r.name) like lower(concat(:q, '%')) then 0 else 1 end, r.createdAt desc",

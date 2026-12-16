@@ -12,6 +12,9 @@ public record CommentCreateDto(
         String content,
 
         /** Comment being replied to; omit for a top-level comment. */
-        UUID parentId
+        UUID parentId,
+
+        /** Client-generated id for offline use: resending the same clientId returns the already created comment. */
+        UUID clientId
 
 ) {}

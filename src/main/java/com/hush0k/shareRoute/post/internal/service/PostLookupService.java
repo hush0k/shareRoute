@@ -6,6 +6,8 @@ import com.hush0k.shareRoute.post.PostTile;
 import com.hush0k.shareRoute.post.PostTilePage;
 import com.hush0k.shareRoute.post.internal.repository.PostRepository;
 import lombok.RequiredArgsConstructor;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,6 +34,11 @@ public class PostLookupService implements PostLookupPort {
                                 ImageUrls.thumbOf(post.getImgUrls().get(0)), post.getImgUrls().size()))
                         .toList(),
                 posts.getTotalElements(), posts.getTotalPages());
+    }
+
+    @Override
+    public List<UUID> findIdsChangedSince(UUID userId, Instant since) {
+        return postRepository.findIdsChangedSince(userId, since);
     }
 
     @Override

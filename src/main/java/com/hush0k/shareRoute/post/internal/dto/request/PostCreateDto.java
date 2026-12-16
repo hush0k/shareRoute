@@ -20,7 +20,10 @@ public record PostCreateDto(
         String content,
 
         @Size(max=10)
-        List<@Size(max=2048) String> imgUrls
+        List<@Size(max=2048) String> imgUrls,
+
+        /** Client-generated id for offline use: resending the same clientId returns the already created post. */
+        UUID clientId
 
 ) {
     public PostCreateDto {

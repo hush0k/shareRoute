@@ -9,7 +9,9 @@ import com.hush0k.shareRoute.route.internal.dto.response.RouteResponseDto;
 import com.hush0k.shareRoute.auth.AuthenticatedUser;
 import com.hush0k.shareRoute.route.internal.dto.request.RouteRatingRequestDto;
 import com.hush0k.shareRoute.route.internal.dto.response.RouteRatingDto;
+import com.hush0k.shareRoute.route.internal.service.RouteOfflineService;
 import com.hush0k.shareRoute.route.internal.service.RouteRatingService;
+import com.hush0k.shareRoute.route.internal.dto.response.RouteOfflinePackageDto;
 import com.hush0k.shareRoute.route.internal.service.RouteService;
 import org.springframework.security.core.context.SecurityContextHolder;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,6 +36,7 @@ public class RouteController {
 
     private final RouteService routeService;
     private final RouteRatingService routeRatingService;
+    private final RouteOfflineService routeOfflineService;
 
     @PostMapping
     @Operation(summary = "Create a route")
@@ -50,6 +53,15 @@ public class RouteController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<RouteResponseDto> getRoute(@PathVariable UUID routeId) {
         return ResponseEntity.ok(routeService.getRoute(routeId, viewerId()));
+    }
+
+    @GetMapping("/{routeId}/offline")
+    @Operation(summary = "Download a route as one package for offline use",
+            description = "Route with path, points of the route (apartments, food, tickets, transportation, other expenses) and media")
+    @ApiResponse(responseCode = "404", description = "Route not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<RouteOfflinePackageDto> getOfflinePackage(@PathVariable UUID routeId) {
+        return ResponseEntity.ok(routeOfflineService.getPackage(routeId, viewerId()));
     }
 
     @GetMapping

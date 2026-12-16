@@ -18,7 +18,9 @@ import com.hush0k.shareRoute.user.UserLookupPort;
 import com.hush0k.shareRoute.gamefication.ExpEvent;
 import com.hush0k.shareRoute.gamefication.ExpReward;
 import org.springframework.context.ApplicationEventPublisher;
+import com.hush0k.shareRoute.common.event.EntityDeletedEvent;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -34,6 +37,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 @RequiredArgsConstructor
+@Slf4j
 public class RouteService {
 
     private final RouteRepository routeRepository;
@@ -47,8 +51,15 @@ public class RouteService {
     private final ApplicationEventPublisher eventPublisher;
 
     public RouteResponseDto createRoute(RouteCreateDto dto, UUID userId) {
-        validateDates(dto.startedAt(), dto.endedAt());
         UserBriefDto author = userLookupPort.getUserById(userId);
+        if (dto.clientId() != null) {
+            Optional<Route> existing = routeRepository.findByUserIdAndClientId(userId, dto.clientId());
+            if (existing.isPresent()) {
+                log.info("Route with clientId {} already exists, returning it", dto.clientId());
+                return toResponse(existing.get(), author, userId);
+            }
+        }
+        validateDates(dto.startedAt(), dto.endedAt());
 
         Route route = routeMapper.toRoute(dto, userId);
         route.setCountryId(geographyLookupPort.resolveCountryId(dto.countryId(), dto.cityId()));
@@ -86,6 +97,7 @@ public class RouteService {
                 .toList();
         routeRepository.delete(route);
         eventPublisher.publishEvent(ExpEvent.revoke(userId, ExpReward.ROUTE_CREATED));
+        eventPublisher.publishEvent(new EntityDeletedEvent(userId, EntityDeletedEvent.Type.ROUTE, routeId));
         imageStorage.deleteAfterCommit(urls);
     }
 

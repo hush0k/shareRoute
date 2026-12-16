@@ -8,7 +8,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
+import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,6 +22,11 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
     Page<Comment> findAllByParentId(UUID parentId, Pageable pageable);
 
     long countByPostId(UUID postId);
+
+    Optional<Comment> findByUserIdAndClientId(UUID userId, UUID clientId);
+
+    @Query("select c.id from Comment c where c.userId = :userId and c.updatedAt > :since")
+    List<UUID> findIdsChangedSince(@Param("userId") UUID userId, @Param("since") Instant since);
 
     @Query("select c.parentId as parentId, count(c) as replies from Comment c " +
             "where c.parentId in :parentIds group by c.parentId")

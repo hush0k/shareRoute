@@ -16,6 +16,7 @@ import com.hush0k.shareRoute.user.UserLookupPort;
 import com.hush0k.shareRoute.gamefication.ExpEvent;
 import com.hush0k.shareRoute.gamefication.ExpReward;
 import org.springframework.context.ApplicationEventPublisher;
+import com.hush0k.shareRoute.common.event.EntityDeletedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -27,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -49,6 +51,14 @@ public class CommentService {
     public CommentResponseDto create(UUID postId, CommentCreateDto dto, UUID userId) {
         requirePostAuthor(postId);
 
+        if (dto.clientId() != null) {
+            Optional<Comment> existing = commentRepository.findByUserIdAndClientId(userId, dto.clientId());
+            if (existing.isPresent()) {
+                log.info("Comment with clientId {} already exists, returning it", dto.clientId());
+                return toResponses(List.of(existing.get())).get(0);
+            }
+        }
+
         UUID rootId = null;
         if (dto.parentId() != null) {
             Comment parent = commentRepository.findById(dto.parentId())
@@ -64,6 +74,7 @@ public class CommentService {
                 .postId(postId)
                 .userId(userId)
                 .parentId(rootId)
+                .clientId(dto.clientId())
                 .content(dto.content().strip())
                 .build());
         eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.COMMENT_CREATED));
@@ -92,6 +103,7 @@ public class CommentService {
         }
         commentRepository.delete(comment);
         eventPublisher.publishEvent(ExpEvent.revoke(comment.getUserId(), ExpReward.COMMENT_CREATED));
+        eventPublisher.publishEvent(new EntityDeletedEvent(comment.getUserId(), EntityDeletedEvent.Type.COMMENT, commentId));
     }
 
     @Transactional(readOnly = true)
@@ -133,7 +145,7 @@ public class CommentService {
         }
 
         return comments.stream()
-                .map(c -> new CommentResponseDto(c.getId(), c.getPostId(), c.getParentId(),
+                .map(c -> new CommentResponseDto(c.getId(), c.getClientId(), c.getPostId(), c.getParentId(),
                         users.get(c.getUserId()), c.getContent(), replies.getOrDefault(c.getId(), 0L),
                         c.getCreatedAt(), c.getUpdatedAt()))
                 .toList();

@@ -1,6 +1,8 @@
 package com.hush0k.shareRoute.route;
 
+import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -16,4 +18,7 @@ public interface RouteLookupPort {
 
     /** Number of routes per city id; cities without routes are absent. */
     Map<UUID, Long> countByCityIds(Collection<UUID> cityIds);
+
+    /** Ids of the user's routes created or modified after {@code since}. */
+    List<UUID> findIdsChangedSince(UUID userId, Instant since);
 }

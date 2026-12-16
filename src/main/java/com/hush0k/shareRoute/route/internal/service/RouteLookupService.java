@@ -52,6 +52,11 @@ public class RouteLookupService implements RouteLookupPort {
         return countByIds(cityIds, routeRepository::countByCityIds);
     }
 
+    @Override
+    public List<UUID> findIdsChangedSince(UUID userId, java.time.Instant since) {
+        return routeRepository.findIdsChangedSince(userId, since);
+    }
+
     private static Map<UUID, Long> countByIds(Collection<UUID> ids, Function<Collection<UUID>, List<Object[]>> query) {
         Map<UUID, Long> counts = new HashMap<>();
         if (ids.isEmpty()) {

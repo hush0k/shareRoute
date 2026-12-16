@@ -9,6 +9,7 @@ import java.util.UUID;
 public record PostResponseDto(
 
         UUID id,
+        UUID clientId,
         UserBriefDto user,
         UUID countryId,
         UUID cityId,
