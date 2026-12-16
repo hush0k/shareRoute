@@ -47,7 +47,7 @@ public class ImageCompressor {
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(source))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
-                throw new InvalidImageException("unsupported format (use JPEG, PNG, GIF or BMP)");
+                throw new InvalidImageException("unsupported format (use JPEG, PNG, GIF, BMP, WebP, HEIC or AVIF)");
             }
             ImageReader reader = readers.next();
             try {

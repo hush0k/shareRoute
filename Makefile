@@ -10,4 +10,4 @@ infra-stop:
 	docker-compose stop postgres redis
 
 run-dev: infra-up
-	export $$(grep -v '^#' .env | xargs) && ./mvnw spring-boot:run
+	export $$(grep -v '^#' .env | xargs) && ./mvnw spring-boot:run -Dspring-boot.run.jvmArguments="--enable-native-access=ALL-UNNAMED -Djava.library.path=/opt/homebrew/lib:/usr/local/lib:/usr/lib"

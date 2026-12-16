@@ -12,10 +12,15 @@ RUN ./mvnw -B -DskipTests package
 FROM eclipse-temurin:25-jre AS runtime
 WORKDIR /app
 
+# native libs for the HEIC/AVIF/WebP ImageIO plugins (NightMonkeys)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libheif1 libheif-plugin-libde265 libheif-plugin-aomdec libwebp7 \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --create-home --shell /bin/false spring
 USER spring
 
 COPY --from=build /workspace/target/*.jar app.jar
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "--enable-native-access=ALL-UNNAMED", "-jar", "app.jar"]
