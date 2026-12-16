@@ -20,7 +20,8 @@ public class MessageSourceConfig {
                 "classpath:messages/geography-messages",
                 "classpath:messages/post-messages",
                 "classpath:messages/route-messages",
-                "classpath:messages/media-messages"
+                "classpath:messages/media-messages",
+                "classpath:messages/comment-messages"
                 // сюда будешь добавлять по мере появления модулей
         );
         source.setDefaultEncoding("UTF-8");

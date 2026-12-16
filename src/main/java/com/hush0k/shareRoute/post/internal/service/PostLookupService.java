@@ -6,6 +6,9 @@ import com.hush0k.shareRoute.post.PostTile;
 import com.hush0k.shareRoute.post.PostTilePage;
 import com.hush0k.shareRoute.post.internal.repository.PostRepository;
 import lombok.RequiredArgsConstructor;
+import java.util.Optional;
+import java.util.UUID;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -29,5 +32,10 @@ public class PostLookupService implements PostLookupPort {
                                 ImageUrls.thumbOf(post.getImgUrls().get(0)), post.getImgUrls().size()))
                         .toList(),
                 posts.getTotalElements(), posts.getTotalPages());
+    }
+
+    @Override
+    public Optional<UUID> findAuthorId(UUID postId) {
+        return postRepository.findById(postId).map(Post::getUserId);
     }
 }

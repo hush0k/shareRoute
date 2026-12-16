@@ -5,6 +5,10 @@ import com.hush0k.shareRoute.auth.internal.exception.NotMatchPasswordsException;
 import com.hush0k.shareRoute.auth.internal.exception.TooManyLoginAttemptsException;
 import com.hush0k.shareRoute.auth.internal.exception.UserWithEmailAlreadyExists;
 import com.hush0k.shareRoute.auth.internal.exception.UserWithNicknameAlreadyExists;
+import com.hush0k.shareRoute.comment.internal.exception.CommentAccessDeniedException;
+import com.hush0k.shareRoute.comment.internal.exception.CommentNotFoundException;
+import com.hush0k.shareRoute.comment.internal.exception.CommentPostNotFoundException;
+import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentException;
 import com.hush0k.shareRoute.followers.internal.exception.UserAlreadyFollowUserException;
 import com.hush0k.shareRoute.followers.internal.exception.UserFollowThemselvesException;
 import com.hush0k.shareRoute.gamefication.internal.achievement.exceptions.AchievementConditionNotFoundException;
@@ -407,6 +411,54 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
                 HttpStatus.NOT_FOUND.value(),
                 "CITY_TRANSLATION_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(CommentNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCommentNotFound(CommentNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "COMMENT_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(CommentPostNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCommentPostNotFound(CommentPostNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "POST_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(CommentAccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleCommentAccessDenied(CommentAccessDeniedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                "COMMENT_ACCESS_DENIED",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(InvalidCommentParentException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCommentParent(InvalidCommentParentException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "INVALID_COMMENT_PARENT",
                 resolve(ex),
                 Instant.now(),
                 request.getRequestURI(),

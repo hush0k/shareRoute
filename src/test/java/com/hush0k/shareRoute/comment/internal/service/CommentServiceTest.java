@@ -1,0 +1,135 @@
+package com.hush0k.shareRoute.comment.internal.service;
+
+import com.hush0k.shareRoute.comment.internal.domain.Comment;
+import com.hush0k.shareRoute.comment.internal.dto.request.CommentCreateDto;
+import com.hush0k.shareRoute.comment.internal.dto.request.CommentUpdateDto;
+import com.hush0k.shareRoute.comment.internal.dto.response.CommentResponseDto;
+import com.hush0k.shareRoute.comment.internal.exception.CommentAccessDeniedException;
+import com.hush0k.shareRoute.comment.internal.exception.CommentNotFoundException;
+import com.hush0k.shareRoute.comment.internal.exception.CommentPostNotFoundException;
+import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentException;
+import com.hush0k.shareRoute.comment.internal.repository.CommentRepository;
+import com.hush0k.shareRoute.post.PostLookupPort;
+import com.hush0k.shareRoute.user.UserLookupPort;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CommentServiceTest {
+
+    @Mock CommentRepository commentRepository;
+    @Mock PostLookupPort postLookupPort;
+    @Mock UserLookupPort userLookupPort;
+
+    @InjectMocks CommentService service;
+
+    private final UUID postId = UUID.randomUUID();
+    private final UUID postAuthorId = UUID.randomUUID();
+    private final UUID userId = UUID.randomUUID();
+
+    private Comment saved() {
+        when(commentRepository.save(any(Comment.class))).thenAnswer(i -> i.getArgument(0));
+        return null;
+    }
+
+    @Test
+    void createTopLevelComment() {
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+        saved();
+
+        CommentResponseDto dto = service.create(postId, new CommentCreateDto("  hi  ", null), userId);
+
+        assertThat(dto.content()).isEqualTo("hi");
+        assertThat(dto.parentId()).isNull();
+    }
+
+    @Test
+    void replyToReplyAttachesToTopLevelComment() {
+        UUID rootId = UUID.randomUUID();
+        Comment reply = Comment.builder().id(UUID.randomUUID()).postId(postId).userId(postAuthorId).parentId(rootId).build();
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+        when(commentRepository.findById(reply.getId())).thenReturn(Optional.of(reply));
+        saved();
+
+        service.create(postId, new CommentCreateDto("re", reply.getId()), userId);
+
+        ArgumentCaptor<Comment> captor = ArgumentCaptor.forClass(Comment.class);
+        verify(commentRepository).save(captor.capture());
+        assertThat(captor.getValue().getParentId()).isEqualTo(rootId);
+    }
+
+    @Test
+    void createRejectsMissingPost() {
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", null), userId))
+                .isInstanceOf(CommentPostNotFoundException.class);
+        verify(commentRepository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsParentFromAnotherPost() {
+        Comment parent = Comment.builder().id(UUID.randomUUID()).postId(UUID.randomUUID()).build();
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+        when(commentRepository.findById(parent.getId())).thenReturn(Optional.of(parent));
+
+        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", parent.getId()), userId))
+                .isInstanceOf(InvalidCommentParentException.class);
+    }
+
+    @Test
+    void createRejectsMissingParent() {
+        UUID parentId = UUID.randomUUID();
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+        when(commentRepository.findById(parentId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.create(postId, new CommentCreateDto("x", parentId), userId))
+                .isInstanceOf(CommentNotFoundException.class);
+    }
+
+    @Test
+    void onlyAuthorCanEdit() {
+        Comment c = Comment.builder().id(UUID.randomUUID()).postId(postId).userId(postAuthorId).build();
+        when(commentRepository.findById(c.getId())).thenReturn(Optional.of(c));
+
+        assertThatThrownBy(() -> service.update(c.getId(), new CommentUpdateDto("new"), userId))
+                .isInstanceOf(CommentAccessDeniedException.class);
+    }
+
+    @Test
+    void postAuthorCanDeleteForeignComment() {
+        Comment c = Comment.builder().id(UUID.randomUUID()).postId(postId).userId(userId).build();
+        when(commentRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+
+        service.delete(c.getId(), postAuthorId);
+
+        verify(commentRepository).delete(c);
+    }
+
+    @Test
+    void strangerCannotDelete() {
+        Comment c = Comment.builder().id(UUID.randomUUID()).postId(postId).userId(postAuthorId).build();
+        when(commentRepository.findById(c.getId())).thenReturn(Optional.of(c));
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+
+        assertThatThrownBy(() -> service.delete(c.getId(), userId))
+                .isInstanceOf(CommentAccessDeniedException.class);
+        verify(commentRepository, never()).delete(any(Comment.class));
+    }
+}
