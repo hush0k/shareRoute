@@ -31,7 +31,7 @@ public class PostLookupService implements PostLookupPort {
         return new PostTilePage(
                 posts.getContent().stream()
                         .map(post -> new PostTile(post.getId(), post.getUserId(), post.getImgUrls().get(0),
-                                ImageUrls.thumbOf(post.getImgUrls().get(0)), post.getImgUrls().size()))
+                                ImageUrls.thumbOf(post.getImgUrls().get(0)), post.getImgUrls().size(), post.getCommentsCount()))
                         .toList(),
                 posts.getTotalElements(), posts.getTotalPages());
     }

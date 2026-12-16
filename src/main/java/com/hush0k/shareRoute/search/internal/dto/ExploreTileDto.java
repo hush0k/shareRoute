@@ -16,7 +16,9 @@ public record ExploreTileDto(
         int photosCount,
         // Route rating (0.0 / 0 when unrated); null for posts
         Double ratingAverage,
-        Long ratingsCount
+        Long ratingsCount,
+        // Comments on the route / post, replies included
+        long commentsCount
 ) {
     public enum ExploreTileType { ROUTE, POST }
 }

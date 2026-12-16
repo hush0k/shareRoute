@@ -12,5 +12,6 @@ public record RouteHitDto(
         String coverUrl,
         String coverThumbUrl,
         double ratingAverage,
-        long ratingsCount
+        long ratingsCount,
+        long commentsCount
 ) {}

@@ -82,7 +82,8 @@ public class RouteLookupService implements RouteLookupPort {
             RouteMedia cover = covers.get(route.getId());
             return new RouteSummary(route.getId(), route.getName(), route.getUserId(), route.getDistanceKilometers(),
                     daysOf(route), cover == null ? null : cover.getFullUrl(), cover == null ? null : cover.getThumbUrl(),
-                    ratings.get(route.getId()).average(), ratings.get(route.getId()).ratingsCount());
+                    ratings.get(route.getId()).average(), ratings.get(route.getId()).ratingsCount(),
+                    route.getCommentsCount());
         }).toList();
         return new RouteSummaryPage(items, page.getTotalElements(), page.getTotalPages());
     }

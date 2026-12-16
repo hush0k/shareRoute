@@ -46,12 +46,14 @@ public class ExploreService {
                 RouteSummary route = routes.get(r++);
                 tiles.add(new ExploreTileDto(ExploreTileType.ROUTE, route.id(), route.userId(), route.name(),
                         route.durationDays(), route.coverUrl(), route.coverThumbUrl(), route.coverUrl() == null ? 0 : 1,
-                        route.ratingAverage(), route.ratingsCount()));
+                        route.ratingAverage(), route.ratingsCount(),
+                        route.commentsCount()));
             }
             for (int i = 0; i < 2 && p < posts.size(); i++) {
                 PostTile post = posts.get(p++);
                 tiles.add(new ExploreTileDto(ExploreTileType.POST, post.id(), post.userId(), null, null,
-                        post.coverUrl(), post.coverThumbUrl(), post.photosCount(), null, null));
+                        post.coverUrl(), post.coverThumbUrl(), post.photosCount(), null, null,
+                        post.commentsCount()));
             }
         }
         return tiles;
