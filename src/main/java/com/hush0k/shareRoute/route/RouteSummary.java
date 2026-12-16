@@ -11,5 +11,7 @@ public record RouteSummary(
         BigDecimal distanceKilometers,
         Integer durationDays,
         String coverUrl,
-        String coverThumbUrl
+        String coverThumbUrl,
+        double ratingAverage,
+        long ratingsCount
 ) {}

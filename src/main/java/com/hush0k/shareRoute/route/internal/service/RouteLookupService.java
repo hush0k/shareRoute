@@ -5,6 +5,7 @@ import com.hush0k.shareRoute.route.RouteSummary;
 import com.hush0k.shareRoute.route.RouteSummaryPage;
 import com.hush0k.shareRoute.route.internal.domain.Route;
 import com.hush0k.shareRoute.route.internal.domain.RouteMedia;
+import com.hush0k.shareRoute.route.internal.dto.response.RouteRatingDto;
 import com.hush0k.shareRoute.route.internal.repository.RouteMediaRepository;
 import com.hush0k.shareRoute.route.internal.repository.RouteRepository;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ public class RouteLookupService implements RouteLookupPort {
 
     private final RouteRepository routeRepository;
     private final RouteMediaRepository routeMediaRepository;
+    private final RouteRatingService routeRatingService;
 
     @Override
     public RouteSummaryPage searchRoutes(String query, int limit) {
@@ -65,10 +67,12 @@ public class RouteLookupService implements RouteLookupPort {
         List<UUID> ids = page.getContent().stream().map(Route::getId).toList();
         Map<UUID, RouteMedia> covers = ids.isEmpty() ? Map.of() : routeMediaRepository.findCovers(ids).stream()
                 .collect(Collectors.toMap(RouteMedia::getRouteId, Function.identity(), (a, b) -> a));
+        Map<UUID, RouteRatingDto> ratings = routeRatingService.ratingsFor(ids, null);
         List<RouteSummary> items = page.getContent().stream().map(route -> {
             RouteMedia cover = covers.get(route.getId());
             return new RouteSummary(route.getId(), route.getName(), route.getUserId(), route.getDistanceKilometers(),
-                    daysOf(route), cover == null ? null : cover.getFullUrl(), cover == null ? null : cover.getThumbUrl());
+                    daysOf(route), cover == null ? null : cover.getFullUrl(), cover == null ? null : cover.getThumbUrl(),
+                    ratings.get(route.getId()).average(), ratings.get(route.getId()).ratingsCount());
         }).toList();
         return new RouteSummaryPage(items, page.getTotalElements(), page.getTotalPages());
     }

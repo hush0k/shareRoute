@@ -31,7 +31,7 @@ class ExploreServiceTest {
     @InjectMocks ExploreService service;
 
     private static RouteSummary route() {
-        return new RouteSummary(UUID.randomUUID(), "Charyn", UUID.randomUUID(), null, 3, "full", "thumb");
+        return new RouteSummary(UUID.randomUUID(), "Charyn", UUID.randomUUID(), null, 3, "full", "thumb", 4.5, 2);
     }
 
     private static PostTile post(int photos) {

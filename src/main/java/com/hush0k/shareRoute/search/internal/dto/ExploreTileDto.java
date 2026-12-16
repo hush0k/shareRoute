@@ -13,7 +13,10 @@ public record ExploreTileDto(
         Integer durationDays,
         String coverUrl,
         String coverThumbUrl,
-        int photosCount
+        int photosCount,
+        // Route rating (0.0 / 0 when unrated); null for posts
+        Double ratingAverage,
+        Long ratingsCount
 ) {
     public enum ExploreTileType { ROUTE, POST }
 }

@@ -57,7 +57,7 @@ public class SearchService {
         RouteSummaryPage found = routeLookup.searchRoutes(query, limit);
         List<RouteHitDto> items = found.items().stream()
                 .map(r -> new RouteHitDto(r.id(), r.name(), r.userId(), r.distanceKilometers(), r.durationDays(),
-                        r.coverUrl(), r.coverThumbUrl()))
+                        r.coverUrl(), r.coverThumbUrl(), r.ratingAverage(), r.ratingsCount()))
                 .toList();
         return new SearchSection<>(items, found.total());
     }
