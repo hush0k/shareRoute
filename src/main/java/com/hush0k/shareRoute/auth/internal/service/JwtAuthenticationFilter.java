@@ -32,6 +32,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final TokenBlacklistService blacklistService;
+    private final ActiveUsersService activeUsersService;
 
     @Override
     protected void doFilterInternal(
@@ -71,6 +72,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
+            activeUsersService.touch(userId);
         }
 
         filterChain.doFilter(request, response);
