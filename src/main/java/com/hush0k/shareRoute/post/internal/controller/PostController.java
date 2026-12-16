@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 
 import org.springframework.web.multipart.MultipartFile;
@@ -52,8 +53,8 @@ public class PostController {
     private final PostLikeService postLikeService;
     private final PostSaveService postSaveService;
 
-    @PostMapping
-    @Operation(summary = "Create a post model")
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Create a post model (JSON; photos, if any, are already uploaded urls)")
     public ResponseEntity<PostResponseDto> createPost(
             @Valid @RequestBody PostCreateDto postCreateDto,
             @Parameter(hidden = true)@CurrentUser UUID userId
@@ -153,6 +154,21 @@ public class PostController {
             @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
         return ResponseEntity.ok(postLikeService.unlike(postId, userId));
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Create a post together with its photos, atomically",
+            description = "multipart/form-data: part 'post' = PostCreateDto as application/json, part 'files' = photos "
+                    + "(repeatable, up to 10 in total with imgUrls). If any photo is rejected (400 INVALID_IMAGE, 413, "
+                    + "503) the post is NOT created.")
+    @ApiResponse(responseCode = "400", description = "Invalid image or too many images; nothing was created",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PostResponseDto> createPostWithImages(
+            @Valid @RequestPart("post") PostCreateDto postCreateDto,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postService.createPost(postCreateDto, files, userId));
     }
 
     @PutMapping("/{postId}/save")

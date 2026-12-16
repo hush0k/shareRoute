@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -53,6 +54,15 @@ public class PostService {
     private static final int MAX_IMAGES_PER_POST = 10;
 
     public PostResponseDto createPost(PostCreateDto postCreateDto, UUID userId) {
+        return createPost(postCreateDto, List.of(), userId);
+    }
+
+    /**
+     * Creates a post together with freshly uploaded photos in ONE transaction: if any photo is rejected or
+     * fails to upload, the whole call fails and no post is created (photos already put to storage are removed).
+     */
+    public PostResponseDto createPost(PostCreateDto postCreateDto, List<MultipartFile> files, UUID userId) {
+        List<MultipartFile> uploads = files == null ? List.of() : files;
         if (postCreateDto.clientId() != null) {
             Optional<Post> existing = postRepository.findByUserIdAndClientId(userId, postCreateDto.clientId());
             if (existing.isPresent()) {
@@ -60,8 +70,18 @@ public class PostService {
                 return toResponse(existing.get(), userLookupPort.getUserById(userId), userId);
             }
         }
+        if (postCreateDto.imgUrls().size() + uploads.size() > MAX_IMAGES_PER_POST) {
+            throw new PostImagesLimitException(MAX_IMAGES_PER_POST);
+        }
         imageStorage.requireOwnedUrls(postCreateDto.imgUrls(), userId);
         UserBriefDto author = userLookupPort.getUserById(userId);
+        if (!uploads.isEmpty()) {
+            // all-or-nothing: throws before any post row exists, so nothing is left behind
+            List<String> urls = new ArrayList<>(postCreateDto.imgUrls());
+            imageStorage.uploadAll(uploads, ImageFolder.POSTS, userId).forEach(img -> urls.add(img.fullUrl()));
+            postCreateDto = new PostCreateDto(postCreateDto.cityId(), postCreateDto.countryId(),
+                    postCreateDto.content(), urls, postCreateDto.clientId());
+        }
         Post saved = postRepository.save(postMapper.toPost(postCreateDto, userId));
         eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.POST_CREATED));
         return postMapper.toPostResponseDto(saved, author, 0, false, false);
