@@ -17,6 +17,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -62,6 +64,24 @@ public class CompanionController {
             @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
         return ResponseEntity.ok(tripService.search(destination, pageable, userId));
+    }
+
+    @GetMapping("/trips/nearby")
+    @Operation(summary = "Open upcoming trips that start near a point, nearest first",
+            description = "lat/lng is typically the user's location or a point picked on the map. radiusKm defaults to 50, "
+                    + "max 1000. distanceKm in each item is the distance from that point to the trip's start. "
+                    + "Optional destination filter. The sort of the paging is ignored.")
+    @ApiResponse(responseCode = "400", description = "Invalid coordinates or radius",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PageResponse<TripResponseDto>> nearbyTrips(
+            @RequestParam @DecimalMin("-90") @DecimalMax("90") double lat,
+            @RequestParam @DecimalMin("-180") @DecimalMax("180") double lng,
+            @RequestParam(defaultValue = "50") @DecimalMin("1") @DecimalMax("1000") double radiusKm,
+            @RequestParam(required = false) String destination,
+            @PageableDefault Pageable pageable,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(tripService.searchNearby(lat, lng, radiusKm, destination, pageable, userId));
     }
 
     @GetMapping("/trips/my")

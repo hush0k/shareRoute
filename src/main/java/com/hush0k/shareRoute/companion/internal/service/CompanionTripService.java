@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,9 +59,29 @@ public class CompanionTripService {
     /** Open trips that have not started yet, soonest first by default; optional destination filter. */
     @Transactional(readOnly = true)
     public PageResponse<TripResponseDto> search(String destination, Pageable pageable, UUID viewerId) {
-        String pattern = "%" + (destination == null ? "" : destination.trim().toLowerCase()) + "%";
-        Page<CompanionTrip> page = tripRepository.search(TripStatus.OPEN, LocalDate.now(), pattern, pageable);
+        Page<CompanionTrip> page = tripRepository.search(TripStatus.OPEN, LocalDate.now(), likePattern(destination), pageable);
         return toPageResponse(page, pageable, viewerId);
+    }
+
+    /** Open upcoming trips starting within {@code radiusKm} of the point, nearest first. */
+    @Transactional(readOnly = true)
+    public PageResponse<TripResponseDto> searchNearby(double lat, double lng, double radiusKm, String destination,
+                                                      Pageable pageable, UUID viewerId) {
+        Pageable paging = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+        Page<CompanionTripRepository.NearbyTrip> page = tripRepository.findNearby(
+                lat, lng, radiusKm * 1000, LocalDate.now(), likePattern(destination), paging);
+        if (page.isEmpty()) {
+            return PageResponse.of(new PageImpl<>(List.of(), paging, page.getTotalElements()));
+        }
+        Map<UUID, CompanionTrip> trips = tripRepository
+                .findAllById(page.getContent().stream().map(CompanionTripRepository.NearbyTrip::getId).toList()).stream()
+                .collect(Collectors.toMap(CompanionTrip::getId, Function.identity()));
+        List<CompanionTrip> ordered = page.getContent().stream().map(n -> trips.get(n.getId())).toList();
+        Map<UUID, Double> distances = page.getContent().stream().collect(Collectors.toMap(
+                CompanionTripRepository.NearbyTrip::getId, n -> Math.round(n.getDistanceMeters() / 100.0) / 10.0));
+        List<TripResponseDto> content = toResponses(ordered, viewerId).stream()
+                .map(d -> d.withDistanceKm(distances.get(d.id()))).toList();
+        return PageResponse.of(new PageImpl<>(content, paging, page.getTotalElements()));
     }
 
     @Transactional(readOnly = true)
@@ -113,8 +134,12 @@ public class CompanionTripService {
                 t.getOriginLat(), t.getOriginLng(), t.getOriginName(),
                 t.getDestination(), t.getStartDate(), t.getDurationDays(),
                 t.getStartDate().plusDays(t.getDurationDays() - 1L),
-                t.getDescription(), t.getStatus(), requested.contains(t.getId()),
+                t.getDescription(), t.getStatus(), requested.contains(t.getId()), null,
                 t.getCreatedAt(), t.getClosedAt())).toList();
+    }
+
+    private static String likePattern(String destination) {
+        return "%" + (destination == null ? "" : destination.trim().toLowerCase()) + "%";
     }
 
     private static String blankToNull(String s) {

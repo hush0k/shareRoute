@@ -23,7 +23,14 @@ public record TripResponseDto(
         TripStatus status,
         /** Whether the caller has already sent a request to join this trip. */
         boolean requestedByMe,
+        /** Distance from the searched point to the start, km; only set by the "nearby" search. */
+        Double distanceKm,
         Instant createdAt,
         Instant closedAt
 
-) {}
+) {
+    public TripResponseDto withDistanceKm(Double distanceKm) {
+        return new TripResponseDto(id, user, originLat, originLng, originName, destination, startDate, durationDays,
+                endDate, description, status, requestedByMe, distanceKm, createdAt, closedAt);
+    }
+}

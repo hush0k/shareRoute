@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @Repository
@@ -21,4 +22,29 @@ public interface CompanionTripRepository extends JpaRepository<CompanionTrip, UU
                                @Param("pattern") String pattern, Pageable pageable);
 
     Page<CompanionTrip> findAllByUserId(UUID userId, Pageable pageable);
+
+    /** Open, not yet started trips whose start point is within {@code radiusMeters} of the point, nearest first. */
+    @Query(value = """
+            select t.id as id, ST_Distance(t.origin, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography) as distanceMeters
+            from companion.trip t
+            where t.status = 'OPEN' and t.start_date >= :from
+              and ST_DWithin(t.origin, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)
+              and lower(t.destination) like :pattern
+            order by distanceMeters, t.start_date
+            """,
+            countQuery = """
+            select count(*) from companion.trip t
+            where t.status = 'OPEN' and t.start_date >= :from
+              and ST_DWithin(t.origin, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)
+              and lower(t.destination) like :pattern
+            """,
+            nativeQuery = true)
+    Page<NearbyTrip> findNearby(@Param("lat") double lat, @Param("lng") double lng,
+                                @Param("radiusMeters") double radiusMeters, @Param("from") LocalDate from,
+                                @Param("pattern") String pattern, Pageable pageable);
+
+    interface NearbyTrip {
+        UUID getId();
+        double getDistanceMeters();
+    }
 }
