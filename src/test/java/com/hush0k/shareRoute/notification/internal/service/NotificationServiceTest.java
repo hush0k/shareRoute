@@ -30,7 +30,7 @@ class NotificationServiceTest {
 
     @Mock NotificationRepository notificationRepository;
     @Mock UserLookupPort userLookupPort;
-    @Mock NotificationStreamService streamService;
+    @Mock com.hush0k.shareRoute.notification.internal.websocket.NotificationWebSocketHandler streamService;
     @InjectMocks NotificationService service;
 
     final UUID recipient = UUID.randomUUID();

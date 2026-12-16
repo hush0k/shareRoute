@@ -3,7 +3,10 @@ package com.hush0k.shareRoute.gamefication.internal.exp;
 import com.hush0k.shareRoute.gamefication.ExpEvent;
 import com.hush0k.shareRoute.gamefication.internal.rank.domain.Rank;
 import com.hush0k.shareRoute.gamefication.internal.rank.repository.RankRepository;
+import com.hush0k.shareRoute.common.event.UserNotificationEvent;
+import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.user.UserExpPort;
+import com.hush0k.shareRoute.user.UserLookupPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -25,6 +28,7 @@ import java.util.UUID;
 public class ExpEventListener {
 
     private final UserExpPort userExpPort;
+    private final UserLookupPort userLookupPort;
     private final RankRepository rankRepository;
     private final org.springframework.context.ApplicationEventPublisher events;
 
@@ -39,7 +43,13 @@ public class ExpEventListener {
             }
             UUID rankId = rankRepository.findFirstByExpLessThanEqualOrderByExpDesc(total.getAsInt())
                     .map(Rank::getId).orElse(null);
+            // addExp does not touch rank_id, so this is still the rank from before this event
+            UserBriefDto before = event.delta() > 0 ? userLookupPort.getUserById(event.userId()) : null;
             userExpPort.setRank(event.userId(), rankId);
+            if (before != null && rankId != null && !rankId.equals(before.rankId())) {
+                events.publishEvent(new UserNotificationEvent(event.userId(), null, UserNotificationEvent.Type.RANK_UP,
+                        UserNotificationEvent.TargetType.RANK, rankId, null, null));
+            }
             events.publishEvent(new ExpTotalChangedEvent(event.userId(), total.getAsInt()));
             log.info("User {} exp {} ({}) -> total {}, rank {}",
                     event.userId(), event.delta(), event.reward(), total.getAsInt(), rankId);

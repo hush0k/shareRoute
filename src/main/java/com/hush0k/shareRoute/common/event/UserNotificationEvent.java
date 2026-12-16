@@ -16,9 +16,9 @@ import java.util.UUID;
 public record UserNotificationEvent(UUID recipientId, UUID actorId, Type type, TargetType targetType,
                                     UUID targetId, UUID refId, String preview) {
 
-    public enum Type { FOLLOW, POST_LIKE, COMMENT_LIKE, COMMENT, REPLY, JOIN_REQUEST, JOIN_ACCEPTED, JOIN_REJECTED, ACHIEVEMENT }
+    public enum Type { FOLLOW, POST_LIKE, COMMENT_LIKE, COMMENT, REPLY, JOIN_REQUEST, JOIN_ACCEPTED, JOIN_REJECTED, ACHIEVEMENT, RANK_UP }
 
-    public enum TargetType { USER, POST, ROUTE, TRIP, ACHIEVEMENT }
+    public enum TargetType { USER, POST, ROUTE, TRIP, ACHIEVEMENT, RANK }
 
     public static String snippet(String text) {
         if (text == null) return null;

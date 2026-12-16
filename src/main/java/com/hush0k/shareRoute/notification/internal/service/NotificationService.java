@@ -6,6 +6,7 @@ import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.notification.internal.domain.Notification;
 import com.hush0k.shareRoute.notification.internal.dto.NotificationResponseDto;
 import com.hush0k.shareRoute.notification.internal.exception.NotificationNotFoundException;
+import com.hush0k.shareRoute.notification.internal.websocket.NotificationWebSocketHandler;
 import com.hush0k.shareRoute.notification.internal.repository.NotificationRepository;
 import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.user.UserLookupPort;
@@ -33,7 +34,7 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserLookupPort userLookupPort;
-    private final NotificationStreamService streamService;
+    private final NotificationWebSocketHandler streamService;
 
     /**
      * Runs after the originating transaction committed, in its own transaction: a notification problem can never

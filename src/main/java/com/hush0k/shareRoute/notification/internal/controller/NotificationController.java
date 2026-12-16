@@ -6,7 +6,6 @@ import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.notification.internal.dto.NotificationResponseDto;
 import com.hush0k.shareRoute.notification.internal.dto.UnreadCountDto;
 import com.hush0k.shareRoute.notification.internal.service.NotificationService;
-import com.hush0k.shareRoute.notification.internal.service.NotificationStreamService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,21 +16,18 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/notifications")
 @RequiredArgsConstructor
-@Tag(name = "Notification", description = "In-app notifications: stored, with a real-time SSE push")
+@Tag(name = "Notification", description = "In-app notifications: stored, with a real-time WebSocket push (ws://host/ws/notifications)")
 public class NotificationController {
 
     private final NotificationService notificationService;
-    private final NotificationStreamService streamService;
 
     @GetMapping
     @Operation(summary = "Your notifications, newest first",
@@ -48,14 +44,6 @@ public class NotificationController {
     @Operation(summary = "Number of unread notifications (for the badge)")
     public ResponseEntity<UnreadCountDto> unreadCount(@Parameter(hidden = true) @CurrentUser UUID userId) {
         return ResponseEntity.ok(new UnreadCountDto(notificationService.unreadCount(userId)));
-    }
-
-    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "SSE stream: a 'notification' event is pushed the moment something happens",
-            description = "Event name: notification, data: NotificationResponseDto. Open it once after login. "
-                    + "Notifications are stored, so after a reconnect call /unread-count and the list to catch up.")
-    public SseEmitter stream(@Parameter(hidden = true) @CurrentUser UUID userId) {
-        return streamService.subscribe(userId);
     }
 
     @PostMapping("/{id}/read")
