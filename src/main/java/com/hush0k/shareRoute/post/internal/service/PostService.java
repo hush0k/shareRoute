@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.post.internal.service;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.media.ImageFolder;
 import com.hush0k.shareRoute.media.ImageStorage;
@@ -12,6 +13,7 @@ import com.hush0k.shareRoute.post.internal.exception.PostAccessDeniedException;
 import com.hush0k.shareRoute.post.internal.exception.PostImageNotFoundException;
 import com.hush0k.shareRoute.post.internal.exception.PostImagesLimitException;
 import com.hush0k.shareRoute.post.internal.exception.PostNotFoundException;
+import com.hush0k.shareRoute.post.internal.exception.PostNotPublishableException;
 import com.hush0k.shareRoute.post.internal.mapper.PostMapper;
 import com.hush0k.shareRoute.post.internal.repository.PostRepository;
 import com.hush0k.shareRoute.user.UserBriefDto;
@@ -73,6 +75,9 @@ public class PostService {
         if (postCreateDto.imgUrls().size() + uploads.size() > MAX_IMAGES_PER_POST) {
             throw new PostImagesLimitException(MAX_IMAGES_PER_POST);
         }
+        if (postCreateDto.status() == PublicationStatus.PUBLISHED) {
+            requirePublishable(postCreateDto.cityId(), postCreateDto.countryId());
+        }
         imageStorage.requireOwnedUrls(postCreateDto.imgUrls(), userId);
         UserBriefDto author = userLookupPort.getUserById(userId);
         if (!uploads.isEmpty()) {
@@ -80,10 +85,12 @@ public class PostService {
             List<String> urls = new ArrayList<>(postCreateDto.imgUrls());
             imageStorage.uploadAll(uploads, ImageFolder.POSTS, userId).forEach(img -> urls.add(img.fullUrl()));
             postCreateDto = new PostCreateDto(postCreateDto.cityId(), postCreateDto.countryId(),
-                    postCreateDto.content(), urls, postCreateDto.clientId());
+                    postCreateDto.content(), urls, postCreateDto.clientId(), postCreateDto.status());
         }
         Post saved = postRepository.save(postMapper.toPost(postCreateDto, userId));
-        eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.POST_CREATED));
+        if (saved.getStatus() == PublicationStatus.PUBLISHED) {
+            eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.POST_CREATED));
+        }
         return postMapper.toPostResponseDto(saved, author, 0, false, false);
     }
 
@@ -96,12 +103,27 @@ public class PostService {
         return toResponse(post, author, userId);
     }
 
+    /** Draft -> published. Idempotent for an already published post (no second exp reward). */
+    public PostResponseDto publishPost(UUID postId, UUID userId) {
+        Post post = postIsExist(postId);
+        checkOwner(post, userId);
+        if (post.getStatus() != PublicationStatus.PUBLISHED) {
+            requirePublishable(post.getCityId(), post.getCountryId());
+            post.setStatus(PublicationStatus.PUBLISHED);
+            eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.POST_CREATED));
+        }
+        return toResponse(post, userLookupPort.getUserById(userId), userId);
+    }
+
     public void deletePost(UUID postId, UUID userId) {
         Post post = postIsExist(postId);
         checkOwner(post, userId);
         List<String> imgUrls = List.copyOf(post.getImgUrls());
+        boolean wasPublished = post.getStatus() == PublicationStatus.PUBLISHED;
         postRepository.delete(post);
-        eventPublisher.publishEvent(ExpEvent.revoke(userId, ExpReward.POST_CREATED));
+        if (wasPublished) {
+            eventPublisher.publishEvent(ExpEvent.revoke(userId, ExpReward.POST_CREATED));
+        }
         eventPublisher.publishEvent(new EntityDeletedEvent(userId, EntityDeletedEvent.Type.POST, postId));
         imageStorage.deleteAfterCommit(imgUrls);
     }
@@ -131,13 +153,25 @@ public class PostService {
     @Transactional(readOnly = true)
     public PostResponseDto getPost(UUID postId, UUID viewerId) {
         Post post = postIsExist(postId);
+        if (post.getStatus() != PublicationStatus.PUBLISHED && !post.getUserId().equals(viewerId)) {
+            throw new PostNotFoundException(postId); // drafts are private to their author
+        }
         UserBriefDto author = userLookupPort.getUserById(post.getUserId());
         return toResponse(post, author, viewerId);
     }
 
     @Transactional(readOnly = true)
     public PageResponse<PostResponseDto> getPosts(Pageable pageable, UUID viewerId) {
-        Page<Post> posts = postRepository.findAll(pageable);
+        return toPageResponse(postRepository.findByStatus(PublicationStatus.PUBLISHED, pageable), viewerId);
+    }
+
+    /** The caller's own drafts. */
+    @Transactional(readOnly = true)
+    public PageResponse<PostResponseDto> getMyDrafts(Pageable pageable, UUID userId) {
+        return toPageResponse(postRepository.findByUserIdAndStatus(userId, PublicationStatus.DRAFTED, pageable), userId);
+    }
+
+    private PageResponse<PostResponseDto> toPageResponse(Page<Post> posts, UUID viewerId) {
         List<UUID> authorIds = posts.stream().map(Post::getUserId).distinct().toList();
 
         Map<UUID, UserBriefDto> authors = userLookupPort.findBriefByUserId(authorIds).stream()
@@ -155,6 +189,12 @@ public class PostService {
         return postMapper.toPostResponseDto(post, author,
                 postLikeService.countLikes(post.getId()), postLikeService.isLikedBy(post.getId(), viewerId),
                 postSaveService.isSavedBy(post.getId(), viewerId));
+    }
+
+    private static void requirePublishable(UUID cityId, UUID countryId) {
+        if (cityId == null || countryId == null) {
+            throw new PostNotPublishableException();
+        }
     }
 
     private void checkOwner(Post post, UUID userId) {

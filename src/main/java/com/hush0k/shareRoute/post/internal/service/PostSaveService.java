@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.post.internal.service;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.post.internal.dto.response.PostSaveStateDto;
 import com.hush0k.shareRoute.post.internal.exception.PostNotFoundException;
 import com.hush0k.shareRoute.post.internal.repository.PostRepository;
@@ -51,7 +52,7 @@ public class PostSaveService {
     }
 
     private void requirePost(UUID postId) {
-        if (!postRepository.existsById(postId)) {
+        if (!postRepository.existsByIdAndStatus(postId, PublicationStatus.PUBLISHED)) {
             log.warn("Post with id {} not found", postId);
             throw new PostNotFoundException(postId);
         }

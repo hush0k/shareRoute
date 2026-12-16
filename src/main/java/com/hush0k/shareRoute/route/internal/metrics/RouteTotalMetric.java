@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.route.internal.metrics;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.route.internal.repository.RouteRepository;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -16,7 +17,7 @@ public class RouteTotalMetric {
 
     @PostConstruct
     void register() {
-        Gauge.builder("joltap.total", repository, RouteRepository::count)
+        Gauge.builder("joltap.total", repository, r -> r.countByStatus(PublicationStatus.PUBLISHED))
                 .tag("type", "routes")
                 .register(meterRegistry);
     }

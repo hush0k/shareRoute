@@ -79,6 +79,28 @@ public class RouteController {
         return ResponseEntity.ok(routeService.getRoutesByUser(userId, pageable, userId));
     }
 
+    @GetMapping("/drafts")
+    @Operation(summary = "Get your own drafts (routes with status DRAFTED)")
+    public ResponseEntity<PageResponse<RouteResponseDto>> getMyDrafts(
+            Pageable pageable,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(routeService.getMyDrafts(pageable, userId));
+    }
+
+    @PutMapping("/{routeId}/publish")
+    @Operation(summary = "Publish a draft", description = "Idempotent: publishing an already published route changes nothing")
+    @ApiResponse(responseCode = "404", description = "Route not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "403", description = "Route belongs to another user",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<RouteResponseDto> publishRoute(
+            @PathVariable UUID routeId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(routeService.publishRoute(routeId, userId));
+    }
+
     @GetMapping("/user/{userId}")
     @Operation(summary = "Get routes of a user")
     @ApiResponse(responseCode = "404", description = "User not found",

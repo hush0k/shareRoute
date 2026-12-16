@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.post.internal.metrics;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.post.internal.repository.PostRepository;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -16,7 +17,7 @@ public class PostTotalMetric {
 
     @PostConstruct
     void register() {
-        Gauge.builder("joltap.total", repository, PostRepository::count)
+        Gauge.builder("joltap.total", repository, r -> r.countByStatus(PublicationStatus.PUBLISHED))
                 .tag("type", "posts")
                 .register(meterRegistry);
     }

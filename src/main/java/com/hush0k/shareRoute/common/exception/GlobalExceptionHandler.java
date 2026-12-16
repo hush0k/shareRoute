@@ -35,6 +35,7 @@ import com.hush0k.shareRoute.post.internal.exception.PostAccessDeniedException;
 import com.hush0k.shareRoute.post.internal.exception.PostImageNotFoundException;
 import com.hush0k.shareRoute.post.internal.exception.PostImagesLimitException;
 import com.hush0k.shareRoute.post.internal.exception.PostNotFoundException;
+import com.hush0k.shareRoute.post.internal.exception.PostNotPublishableException;
 import com.hush0k.shareRoute.route.internal.exception.InvalidRouteDatesException;
 import com.hush0k.shareRoute.route.internal.exception.RouteAccessDeniedException;
 import com.hush0k.shareRoute.route.internal.exception.RouteMediaNotFoundException;
@@ -599,6 +600,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
                 HttpStatus.NOT_FOUND.value(),
                 "POST_IMAGE_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(PostNotPublishableException.class)
+    public ResponseEntity<ErrorResponse> handlePostNotPublishable(PostNotPublishableException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "POST_NOT_PUBLISHABLE",
                 resolve(ex),
                 Instant.now(),
                 request.getRequestURI(),

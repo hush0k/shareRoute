@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.route.internal.dto.response;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.route.internal.dto.CoordinateDto;
 import com.hush0k.shareRoute.route.internal.enums.Difficulty;
 import com.hush0k.shareRoute.user.UserBriefDto;
@@ -30,6 +31,8 @@ public record RouteResponseDto(
         Integer myRating,
         /** Comments on the route, replies included. */
         long commentsCount,
+        /** PUBLISHED or DRAFTED (drafts are visible only to their author). */
+        PublicationStatus status,
         Instant createdAt,
         Instant updatedAt
 

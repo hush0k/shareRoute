@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.post.internal.service;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.media.ImageUrls;
 import com.hush0k.shareRoute.post.PostLookupPort;
 import com.hush0k.shareRoute.post.PostTile;
@@ -43,6 +44,8 @@ public class PostLookupService implements PostLookupPort {
 
     @Override
     public Optional<UUID> findAuthorId(UUID postId) {
-        return postRepository.findById(postId).map(Post::getUserId);
+        return postRepository.findById(postId)
+                .filter(post -> post.getStatus() == PublicationStatus.PUBLISHED)
+                .map(Post::getUserId);
     }
 }

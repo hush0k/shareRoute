@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.route.internal.service;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.route.RouteLookupPort;
 import com.hush0k.shareRoute.route.RouteSummary;
 import com.hush0k.shareRoute.route.RouteSummaryPage;
@@ -39,7 +40,7 @@ public class RouteLookupService implements RouteLookupPort {
 
     @Override
     public RouteSummaryPage latestRoutes(int page, int size) {
-        return toSummaries(routeRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(page, size)));
+        return toSummaries(routeRepository.findByStatusOrderByCreatedAtDesc(PublicationStatus.PUBLISHED, PageRequest.of(page, size)));
     }
 
     @Override
@@ -54,7 +55,9 @@ public class RouteLookupService implements RouteLookupPort {
 
     @Override
     public java.util.Optional<UUID> findAuthorId(UUID routeId) {
-        return routeRepository.findById(routeId).map(Route::getUserId);
+        return routeRepository.findById(routeId)
+                .filter(route -> route.getStatus() == PublicationStatus.PUBLISHED)
+                .map(Route::getUserId);
     }
 
     @Override

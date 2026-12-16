@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.post.internal.domain;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -52,6 +53,11 @@ public class Post {
     @Builder.Default
     @Column(name = "img_url")
     List<String> imgUrls = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    @Builder.Default
+    PublicationStatus status = PublicationStatus.PUBLISHED;
 
     @Column(name = "shared_count")
     int sharedCount;

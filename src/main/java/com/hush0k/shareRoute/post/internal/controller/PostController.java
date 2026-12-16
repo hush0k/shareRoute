@@ -62,8 +62,31 @@ public class PostController {
         return ResponseEntity.ok(postService.createPost(postCreateDto, userId));
     }
 
+    @GetMapping("/drafts")
+    @Operation(summary = "Get your own drafts (posts with status DRAFTED)")
+    public ResponseEntity<PageResponse<PostResponseDto>> getMyDrafts(
+            Pageable pageable,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postService.getMyDrafts(pageable, userId));
+    }
+
+    @PutMapping("/{postId}/publish")
+    @Operation(summary = "Publish a draft", description = "Idempotent: publishing an already published post changes nothing. "
+            + "The post needs a city and a country (400 POST_NOT_PUBLISHABLE otherwise).")
+    @ApiResponse(responseCode = "404", description = "Post not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "403", description = "Post belongs to another user",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PostResponseDto> publishPost(
+            @PathVariable UUID postId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postService.publishPost(postId, userId));
+    }
+
     @GetMapping("/{postId}")
-    @Operation(summary = "Get a post by id")
+    @Operation(summary = "Get a post by id", description = "A draft is returned only to its author (404 for everyone else)")
     @ApiResponse(responseCode = "404", description = "Post not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<PostResponseDto> getPost(

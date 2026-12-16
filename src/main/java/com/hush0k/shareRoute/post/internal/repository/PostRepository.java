@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.post.internal.repository;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.post.internal.domain.Post;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,7 +28,15 @@ public interface PostRepository extends JpaRepository<Post, UUID> {
     @Query("select p.id from Post p where p.userId = :userId and p.updatedAt > :since")
     List<UUID> findIdsChangedSince(@Param("userId") UUID userId, @Param("since") Instant since);
 
-    @Query(value = "select p from Post p where size(p.imgUrls) > 0 order by p.createdAt desc",
-            countQuery = "select count(p) from Post p where size(p.imgUrls) > 0")
+    Page<Post> findByStatus(PublicationStatus status, Pageable pageable);
+
+    Page<Post> findByUserIdAndStatus(UUID userId, PublicationStatus status, Pageable pageable);
+
+    long countByStatus(PublicationStatus status);
+
+    boolean existsByIdAndStatus(UUID id, PublicationStatus status);
+
+    @Query(value = "select p from Post p where p.status = com.hush0k.shareRoute.common.enums.PublicationStatus.PUBLISHED and size(p.imgUrls) > 0 order by p.createdAt desc",
+            countQuery = "select count(p) from Post p where p.status = com.hush0k.shareRoute.common.enums.PublicationStatus.PUBLISHED and size(p.imgUrls) > 0")
     Page<Post> findWithPhotos(Pageable pageable);
 }

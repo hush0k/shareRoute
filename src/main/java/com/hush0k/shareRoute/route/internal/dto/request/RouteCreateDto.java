@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.route.internal.dto.request;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.route.internal.dto.CoordinateDto;
 import com.hush0k.shareRoute.route.internal.enums.Difficulty;
 import jakarta.validation.Valid;
@@ -38,6 +39,13 @@ public record RouteCreateDto(
         String description,
 
         /** Client-generated id for offline use: resending the same clientId returns the already created route. */
-        UUID clientId
+        UUID clientId,
 
-) {}
+        /** PUBLISHED (default) or DRAFTED: a draft is visible only to its author until published. */
+        PublicationStatus status
+
+) {
+    public RouteCreateDto {
+        status = status == null ? PublicationStatus.PUBLISHED : status;
+    }
+}

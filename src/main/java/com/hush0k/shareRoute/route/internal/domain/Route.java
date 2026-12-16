@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.route.internal.domain;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.route.internal.enums.Difficulty;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -60,6 +61,10 @@ public class Route {
 
     @Column(name = "path", columnDefinition = "geometry(LineString,4326)")
     private LineString path;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private PublicationStatus status = PublicationStatus.PUBLISHED;
 
     @Column(name = "description")
     private String description;

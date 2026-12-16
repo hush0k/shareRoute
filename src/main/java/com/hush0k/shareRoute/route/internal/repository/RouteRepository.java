@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.route.internal.repository;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.route.internal.domain.Route;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +21,12 @@ public interface RouteRepository extends JpaRepository<Route, UUID> {
 
     Page<Route> findByUserId(UUID userId, Pageable pageable);
 
+    Page<Route> findByUserIdAndStatus(UUID userId, PublicationStatus status, Pageable pageable);
+
+    Page<Route> findByStatus(PublicationStatus status, Pageable pageable);
+
+    long countByStatus(PublicationStatus status);
+
     @Modifying
     @Query(value = "update route.route set comments_count = greatest(0, comments_count + :delta) where id = :id",
             nativeQuery = true)
@@ -30,16 +37,16 @@ public interface RouteRepository extends JpaRepository<Route, UUID> {
     @Query("select r.id from Route r where r.userId = :userId and r.updatedAt > :since")
     List<UUID> findIdsChangedSince(@Param("userId") UUID userId, @Param("since") Instant since);
 
-    @Query(value = "select r from Route r where lower(r.name) like lower(concat('%', :q, '%')) " +
+    @Query(value = "select r from Route r where r.status = com.hush0k.shareRoute.common.enums.PublicationStatus.PUBLISHED and lower(r.name) like lower(concat('%', :q, '%')) " +
             "order by case when lower(r.name) like lower(concat(:q, '%')) then 0 else 1 end, r.createdAt desc",
-            countQuery = "select count(r) from Route r where lower(r.name) like lower(concat('%', :q, '%'))")
+            countQuery = "select count(r) from Route r where r.status = com.hush0k.shareRoute.common.enums.PublicationStatus.PUBLISHED and lower(r.name) like lower(concat('%', :q, '%'))")
     Page<Route> search(@Param("q") String query, Pageable pageable);
 
-    Page<Route> findAllByOrderByCreatedAtDesc(Pageable pageable);
+    Page<Route> findByStatusOrderByCreatedAtDesc(PublicationStatus status, Pageable pageable);
 
-    @Query("select r.countryId, count(r) from Route r where r.countryId in :ids group by r.countryId")
+    @Query("select r.countryId, count(r) from Route r where r.status = com.hush0k.shareRoute.common.enums.PublicationStatus.PUBLISHED and r.countryId in :ids group by r.countryId")
     List<Object[]> countByCountryIds(@Param("ids") Collection<UUID> ids);
 
-    @Query("select r.cityId, count(r) from Route r where r.cityId in :ids group by r.cityId")
+    @Query("select r.cityId, count(r) from Route r where r.status = com.hush0k.shareRoute.common.enums.PublicationStatus.PUBLISHED and r.cityId in :ids group by r.cityId")
     List<Object[]> countByCityIds(@Param("ids") Collection<UUID> ids);
 }

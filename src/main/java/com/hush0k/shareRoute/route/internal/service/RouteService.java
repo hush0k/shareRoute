@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.route.internal.service;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.geography.GeographyLookupPort;
 import com.hush0k.shareRoute.media.ImageStorage;
@@ -64,7 +65,9 @@ public class RouteService {
         Route route = routeMapper.toRoute(dto, userId);
         route.setCountryId(geographyLookupPort.resolveCountryId(dto.countryId(), dto.cityId()));
         Route saved = routeRepository.save(route);
-        eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.ROUTE_CREATED));
+        if (saved.getStatus() == PublicationStatus.PUBLISHED) {
+            eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.ROUTE_CREATED));
+        }
         return routeMapper.toRouteResponseDto(saved, author, 0.0, 0, null);
     }
 
@@ -90,13 +93,26 @@ public class RouteService {
         return toResponse(routeRepository.save(route), author, userId);
     }
 
+    /** Draft -> published. Idempotent for an already published route (no second exp reward). */
+    public RouteResponseDto publishRoute(UUID routeId, UUID userId) {
+        Route route = routeAccessService.getOwnedRoute(routeId, userId);
+        if (route.getStatus() != PublicationStatus.PUBLISHED) {
+            route.setStatus(PublicationStatus.PUBLISHED);
+            eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.ROUTE_CREATED));
+        }
+        return toResponse(routeRepository.save(route), userLookupPort.getUserById(userId), userId);
+    }
+
     public void deleteRoute(UUID routeId, UUID userId) {
         Route route = routeAccessService.getOwnedRoute(routeId, userId);
         List<String> urls = routeMediaRepository.findByRouteIdOrderByPositionAsc(routeId).stream()
                 .map(RouteMedia::getFullUrl)
                 .toList();
+        boolean wasPublished = route.getStatus() == PublicationStatus.PUBLISHED;
         routeRepository.delete(route);
-        eventPublisher.publishEvent(ExpEvent.revoke(userId, ExpReward.ROUTE_CREATED));
+        if (wasPublished) {
+            eventPublisher.publishEvent(ExpEvent.revoke(userId, ExpReward.ROUTE_CREATED));
+        }
         eventPublisher.publishEvent(new EntityDeletedEvent(userId, EntityDeletedEvent.Type.ROUTE, routeId));
         imageStorage.deleteAfterCommit(urls);
     }
@@ -109,13 +125,23 @@ public class RouteService {
 
     @Transactional(readOnly = true)
     public PageResponse<RouteResponseDto> getRoutes(Pageable pageable, UUID viewerId) {
-        return toPageResponse(routeRepository.findAll(pageable), viewerId);
+        return toPageResponse(routeRepository.findByStatus(PublicationStatus.PUBLISHED, pageable), viewerId);
     }
 
     @Transactional(readOnly = true)
     public PageResponse<RouteResponseDto> getRoutesByUser(UUID userId, Pageable pageable, UUID viewerId) {
         userLookupPort.getUserById(userId);
-        return toPageResponse(routeRepository.findByUserId(userId, pageable), viewerId);
+        // other people see only published routes; the author sees drafts too
+        Page<Route> routes = userId.equals(viewerId)
+                ? routeRepository.findByUserId(userId, pageable)
+                : routeRepository.findByUserIdAndStatus(userId, PublicationStatus.PUBLISHED, pageable);
+        return toPageResponse(routes, viewerId);
+    }
+
+    /** The caller's own drafts. */
+    @Transactional(readOnly = true)
+    public PageResponse<RouteResponseDto> getMyDrafts(Pageable pageable, UUID userId) {
+        return toPageResponse(routeRepository.findByUserIdAndStatus(userId, PublicationStatus.DRAFTED, pageable), userId);
     }
 
     private RouteResponseDto toResponse(Route route, UserBriefDto author, UUID viewerId) {

@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.post.internal.service;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.post.internal.dto.response.PostSaveStateDto;
 import com.hush0k.shareRoute.post.internal.exception.PostNotFoundException;
 import com.hush0k.shareRoute.post.internal.repository.PostRepository;
@@ -30,7 +31,7 @@ class PostSaveServiceTest {
 
     @Test
     void saveIsIdempotentAndReturnsState() {
-        when(postRepository.existsById(postId)).thenReturn(true);
+        when(postRepository.existsByIdAndStatus(postId, PublicationStatus.PUBLISHED)).thenReturn(true);
 
         assertThat(service.save(postId, userId)).isEqualTo(new PostSaveStateDto(postId, true));
         assertThat(service.save(postId, userId)).isEqualTo(new PostSaveStateDto(postId, true));
@@ -39,7 +40,7 @@ class PostSaveServiceTest {
 
     @Test
     void unsaveSucceedsEvenIfNotSaved() {
-        when(postRepository.existsById(postId)).thenReturn(true);
+        when(postRepository.existsByIdAndStatus(postId, PublicationStatus.PUBLISHED)).thenReturn(true);
         when(postSaveRepository.deleteByPostIdAndUserId(postId, userId)).thenReturn(0);
 
         assertThat(service.unsave(postId, userId)).isEqualTo(new PostSaveStateDto(postId, false));
@@ -47,7 +48,7 @@ class PostSaveServiceTest {
 
     @Test
     void unknownPost() {
-        when(postRepository.existsById(postId)).thenReturn(false);
+        when(postRepository.existsByIdAndStatus(postId, PublicationStatus.PUBLISHED)).thenReturn(false);
         assertThatThrownBy(() -> service.save(postId, userId)).isInstanceOf(PostNotFoundException.class);
         assertThatThrownBy(() -> service.unsave(postId, userId)).isInstanceOf(PostNotFoundException.class);
     }

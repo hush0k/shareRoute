@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.post.internal.service;
 
+import com.hush0k.shareRoute.common.enums.PublicationStatus;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.post.internal.domain.PostLike;
 import com.hush0k.shareRoute.post.internal.dto.response.PostLikeStateDto;
@@ -103,7 +104,7 @@ public class PostLikeService {
     }
 
     private Post requirePost(UUID postId) {
-        return postRepository.findById(postId).orElseThrow(() -> {
+        return postRepository.findById(postId).filter(post -> post.getStatus() == PublicationStatus.PUBLISHED).orElseThrow(() -> {
             log.warn("Post with id {} not found", postId);
             return new PostNotFoundException(postId);
         });
