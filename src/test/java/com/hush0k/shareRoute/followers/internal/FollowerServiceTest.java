@@ -22,6 +22,7 @@ public class FollowerServiceTest {
     @Mock FollowersRepository followersRepository;
     @Mock FollowersMapper followersMapper;
     @Mock UserLookupPort userService;
+    @Mock org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks FollowersService followersService;
 

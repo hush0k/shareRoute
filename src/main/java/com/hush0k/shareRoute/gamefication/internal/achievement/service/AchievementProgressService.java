@@ -66,6 +66,8 @@ public class AchievementProgressService {
                 userAchievementRepository.save(progress);
                 log.info("User {} unlocked achievement {}", userId, achievement.getId());
                 events.publishEvent(new AchievementUnlockedEvent(userId, achievement.getId()));
+                events.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(userId, null,
+                        com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.ACHIEVEMENT, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.ACHIEVEMENT, achievement.getId(), null, null));
                 if (achievement.getExp() != null && achievement.getExp() > 0) {
                     events.publishEvent(new ExpEvent(userId, ExpReward.ACHIEVEMENT, achievement.getExp()));
                 }

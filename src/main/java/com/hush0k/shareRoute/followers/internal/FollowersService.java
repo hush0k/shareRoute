@@ -30,6 +30,7 @@ public class FollowersService {
     private final FollowersRepository followersRepository;
     private final FollowersMapper followersMapper;
     private final UserLookupPort userService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     public FollowersResponseDto followUser(FollowersCreateDto dto) {
         if (dto.followerId().equals(dto.followingId())) {
@@ -48,6 +49,8 @@ public class FollowersService {
 
         Followers followers = followersMapper.toFollowers(dto);
         Followers newFollower = followersRepository.save(followers);
+        eventPublisher.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(following.id(), follower.id(),
+                com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.FOLLOW, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.USER, follower.id(), null, null));
 
         return followersMapper.toFollowersResponseDto(newFollower);
     }

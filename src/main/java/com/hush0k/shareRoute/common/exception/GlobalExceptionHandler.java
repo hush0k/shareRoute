@@ -29,6 +29,7 @@ import com.hush0k.shareRoute.geography.internal.cityTranslation.exceptions.CityT
 import com.hush0k.shareRoute.geography.internal.country.exceptions.CountryNotFoundException;
 import com.hush0k.shareRoute.geography.internal.countryTranslation.exceptions.CountryTranslationNotFoundException;
 import com.hush0k.shareRoute.media.internal.exception.InvalidImageException;
+import com.hush0k.shareRoute.notification.internal.exception.NotificationNotFoundException;
 import com.hush0k.shareRoute.media.internal.exception.MediaStorageException;
 import com.hush0k.shareRoute.post.internal.exception.PostAccessDeniedException;
 import com.hush0k.shareRoute.post.internal.exception.PostImageNotFoundException;
@@ -708,6 +709,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "COMPANION_DUPLICATE_REQUEST",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(NotificationNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotificationNotFound(NotificationNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "NOTIFICATION_NOT_FOUND",
                 resolve(ex),
                 Instant.now(),
                 request.getRequestURI(),

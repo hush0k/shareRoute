@@ -250,4 +250,42 @@ class CommentServiceTest {
                 com.hush0k.shareRoute.common.event.CommentCountChangedEvent.Target.ROUTE, routeId, -1));
         verify(commentRepository, never()).countByParentId(any());
     }
+
+    // ---- notifications ----
+
+    @Test
+    void topLevelCommentNotifiesPostAuthor() {
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+        saved();
+
+        service.create(postId, new CommentCreateDto("hello", null, null), userId);
+
+        verify(eventPublisher).publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(postAuthorId, userId,
+                com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.COMMENT, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.POST, postId, null, "hello"));
+    }
+
+    @Test
+    void replyNotifiesCommentAuthorNotPostAuthor() {
+        UUID parentAuthor = UUID.randomUUID();
+        Comment parent = Comment.builder().id(UUID.randomUUID()).postId(postId).userId(parentAuthor).build();
+        when(postLookupPort.findAuthorId(postId)).thenReturn(Optional.of(postAuthorId));
+        when(commentRepository.findById(parent.getId())).thenReturn(Optional.of(parent));
+        saved();
+
+        service.create(postId, new CommentCreateDto("re", parent.getId(), null), userId);
+
+        verify(eventPublisher).publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(parentAuthor, userId,
+                com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.REPLY, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.POST, postId, null, "re"));
+    }
+
+    @Test
+    void routeCommentNotifiesRouteAuthor() {
+        when(routeLookupPort.findAuthorId(routeId)).thenReturn(Optional.of(postAuthorId));
+        saved();
+
+        service.createOnRoute(routeId, new CommentCreateDto("nice", null, null), userId);
+
+        verify(eventPublisher).publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(postAuthorId, userId,
+                com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.COMMENT, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.ROUTE, routeId, null, "nice"));
+    }
 }

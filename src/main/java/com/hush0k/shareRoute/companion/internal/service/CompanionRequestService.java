@@ -64,6 +64,8 @@ public class CompanionRequestService {
                 .build());
         log.info("User {} asked to join companion trip {}", userId, tripId);
         eventPublisher.publishEvent(new JoinRequestCreatedEvent(request.getId(), trip.getUserId()));
+        eventPublisher.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(trip.getUserId(), userId,
+                com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.JOIN_REQUEST, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.TRIP, tripId, request.getId(), null));
         return toResponses(List.of(request)).get(0);
     }
 

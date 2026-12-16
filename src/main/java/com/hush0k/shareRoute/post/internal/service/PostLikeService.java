@@ -43,6 +43,8 @@ public class PostLikeService {
         Post post = requirePost(postId);
         if (postLikeRepository.insertIfAbsent(postId, userId) > 0 && !post.getUserId().equals(userId)) {
             eventPublisher.publishEvent(ExpEvent.award(post.getUserId(), ExpReward.LIKE_RECEIVED));
+            eventPublisher.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(post.getUserId(), userId,
+                    com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.POST_LIKE, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.POST, postId, null, null));
         }
         return new PostLikeStateDto(postId, true, postLikeRepository.countByPostId(postId));
     }

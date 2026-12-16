@@ -60,17 +60,17 @@ public class CommentService {
      * top-level comment of that thread.
      */
     public CommentResponseDto create(UUID postId, CommentCreateDto dto, UUID userId) {
-        requirePostAuthor(postId);
-        return doCreate(postId, null, dto, userId);
+        UUID targetAuthorId = requirePostAuthor(postId);
+        return doCreate(postId, null, targetAuthorId, dto, userId);
     }
 
     /** Same as {@link #create} but for a comment on a route. */
     public CommentResponseDto createOnRoute(UUID routeId, CommentCreateDto dto, UUID userId) {
-        requireRouteAuthor(routeId);
-        return doCreate(null, routeId, dto, userId);
+        UUID targetAuthorId = requireRouteAuthor(routeId);
+        return doCreate(null, routeId, targetAuthorId, dto, userId);
     }
 
-    private CommentResponseDto doCreate(UUID postId, UUID routeId, CommentCreateDto dto, UUID userId) {
+    private CommentResponseDto doCreate(UUID postId, UUID routeId, UUID targetAuthorId, CommentCreateDto dto, UUID userId) {
         if (dto.clientId() != null) {
             Optional<Comment> existing = commentRepository.findByUserIdAndClientId(userId, dto.clientId());
             if (existing.isPresent()) {
@@ -80,6 +80,7 @@ public class CommentService {
         }
 
         UUID rootId = null;
+        UUID parentAuthorId = null;
         if (dto.parentId() != null) {
             Comment parent = commentRepository.findById(dto.parentId())
                     .orElseThrow(() -> new CommentNotFoundException(dto.parentId()));
@@ -88,6 +89,7 @@ public class CommentService {
                 log.warn("Parent comment {} does not belong to {}", parent.getId(), targetId);
                 throw new InvalidCommentParentException(parent.getId(), targetId);
             }
+            parentAuthorId = parent.getUserId();
             rootId = parent.getParentId() != null ? parent.getParentId() : parent.getId();
         }
 
@@ -101,6 +103,12 @@ public class CommentService {
                 .build());
         eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.COMMENT_CREATED));
         publishCountChange(saved, 1);
+        boolean onPost = postId != null;
+        eventPublisher.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(
+                parentAuthorId != null ? parentAuthorId : targetAuthorId, userId,
+                parentAuthorId != null ? com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.REPLY : com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.COMMENT,
+                onPost ? com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.POST : com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.ROUTE,
+                onPost ? postId : routeId, saved.getId(), com.hush0k.shareRoute.common.event.UserNotificationEvent.snippet(saved.getContent())));
         return toResponses(List.of(saved), userId).get(0);
     }
 
@@ -207,15 +215,15 @@ public class CommentService {
         });
     }
 
-    private void requirePostAuthor(UUID postId) {
-        postLookupPort.findAuthorId(postId).orElseThrow(() -> {
+    private UUID requirePostAuthor(UUID postId) {
+        return postLookupPort.findAuthorId(postId).orElseThrow(() -> {
             log.warn("Post with id {} not found", postId);
             return new CommentPostNotFoundException(postId);
         });
     }
 
-    private void requireRouteAuthor(UUID routeId) {
-        routeLookupPort.findAuthorId(routeId).orElseThrow(() -> {
+    private UUID requireRouteAuthor(UUID routeId) {
+        return routeLookupPort.findAuthorId(routeId).orElseThrow(() -> {
             log.warn("Route with id {} not found", routeId);
             return new CommentRouteNotFoundException(routeId);
         });

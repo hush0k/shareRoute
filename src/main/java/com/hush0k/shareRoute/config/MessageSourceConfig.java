@@ -22,7 +22,8 @@ public class MessageSourceConfig {
                 "classpath:messages/route-messages",
                 "classpath:messages/media-messages",
                 "classpath:messages/comment-messages",
-                "classpath:messages/companion-messages"
+                "classpath:messages/companion-messages",
+                "classpath:messages/notification-messages"
                 // сюда будешь добавлять по мере появления модулей
         );
         source.setDefaultEncoding("UTF-8");

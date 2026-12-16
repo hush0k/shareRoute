@@ -42,6 +42,11 @@ public class CommentLikeService {
         Comment comment = requireComment(commentId);
         if (likeRepository.insertIfAbsent(commentId, userId) > 0 && !comment.getUserId().equals(userId)) {
             eventPublisher.publishEvent(ExpEvent.award(comment.getUserId(), ExpReward.LIKE_RECEIVED));
+            boolean onPost = comment.getPostId() != null;
+            eventPublisher.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(comment.getUserId(), userId, com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.COMMENT_LIKE,
+                    onPost ? com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.POST : com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.ROUTE,
+                    onPost ? comment.getPostId() : comment.getRouteId(), commentId,
+                    com.hush0k.shareRoute.common.event.UserNotificationEvent.snippet(comment.getContent())));
         }
         return new CommentLikeStateDto(commentId, true, likeRepository.countByCommentId(commentId));
     }
