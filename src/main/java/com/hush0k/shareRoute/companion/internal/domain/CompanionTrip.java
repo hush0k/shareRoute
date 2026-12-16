@@ -1,6 +1,7 @@
 package com.hush0k.shareRoute.companion.internal.domain;
 
 import com.hush0k.shareRoute.companion.internal.enums.TripStatus;
+import com.hush0k.shareRoute.companion.internal.enums.TripTransportType;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -8,7 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** A published "looking for companions" trip: where it starts (picked on the map), where it goes, when and for how long. */
+/** A published "looking for companions" trip: where it starts (picked on the map), where it goes, from which to which date, how many people and by what transport. */
 @Entity
 @Table(name = "trip", schema = "companion")
 @Getter
@@ -43,8 +44,17 @@ public class CompanionTrip {
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
-    @Column(name = "duration_days", nullable = false)
-    private int durationDays;
+    /** Last day of the trip (inclusive). */
+    @Column(name = "end_date", nullable = false)
+    private LocalDate endDate;
+
+    /** How many people the trip is for, the author included. */
+    @Column(name = "people_count", nullable = false)
+    private int peopleCount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "transport_type")
+    private TripTransportType transportType;
 
     @Column(name = "description")
     private String description;

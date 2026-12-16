@@ -5,9 +5,12 @@ import com.hush0k.shareRoute.companion.internal.domain.CompanionRequest;
 import com.hush0k.shareRoute.companion.internal.domain.CompanionTrip;
 import com.hush0k.shareRoute.companion.internal.dto.request.JoinRequestCreateDto;
 import com.hush0k.shareRoute.companion.internal.dto.response.JoinRequestResponseDto;
+import com.hush0k.shareRoute.companion.internal.enums.JoinRequestStatus;
 import com.hush0k.shareRoute.companion.internal.enums.TripStatus;
 import com.hush0k.shareRoute.companion.internal.exception.DuplicateJoinRequestException;
+import com.hush0k.shareRoute.companion.internal.exception.JoinRequestNotFoundException;
 import com.hush0k.shareRoute.companion.internal.exception.OwnTripRequestException;
+import com.hush0k.shareRoute.companion.internal.exception.RequestAlreadyDecidedException;
 import com.hush0k.shareRoute.companion.internal.exception.TripAccessDeniedException;
 import com.hush0k.shareRoute.companion.internal.exception.TripClosedException;
 import com.hush0k.shareRoute.companion.internal.repository.CompanionRequestRepository;
@@ -23,6 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -61,12 +65,57 @@ public class CompanionRequestService {
                 .contact(dto.contact().trim())
                 .message(dto.message() == null || dto.message().isBlank() ? null : dto.message().trim())
                 .seen(false)
+                .status(JoinRequestStatus.PENDING)
                 .build());
         log.info("User {} asked to join companion trip {}", userId, tripId);
         eventPublisher.publishEvent(new JoinRequestCreatedEvent(request.getId(), trip.getUserId()));
         eventPublisher.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(trip.getUserId(), userId,
                 com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.JOIN_REQUEST, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.TRIP, tripId, request.getId(), null));
         return toResponses(List.of(request)).get(0);
+    }
+
+    /** The trip author accepts a request; the requester is notified. Idempotent; a rejected request cannot be accepted. */
+    public JoinRequestResponseDto accept(UUID requestId, UUID userId) {
+        return decide(requestId, userId, JoinRequestStatus.ACCEPTED);
+    }
+
+    /** The trip author rejects a request; the requester sees the status REJECTED and is notified. Idempotent. */
+    public JoinRequestResponseDto reject(UUID requestId, UUID userId) {
+        return decide(requestId, userId, JoinRequestStatus.REJECTED);
+    }
+
+    private JoinRequestResponseDto decide(UUID requestId, UUID userId, JoinRequestStatus decision) {
+        CompanionRequest request = requestRepository.findById(requestId)
+                .orElseThrow(() -> new JoinRequestNotFoundException(requestId));
+        if (!request.getTripOwnerId().equals(userId)) {
+            log.warn("User {} tried to decide request {} of trip owner {}", userId, requestId, request.getTripOwnerId());
+            throw new TripAccessDeniedException(request.getTripId());
+        }
+        if (request.getStatus() == decision) {
+            return toResponses(List.of(request)).get(0);
+        }
+        if (request.getStatus() != JoinRequestStatus.PENDING) {
+            throw new RequestAlreadyDecidedException(requestId);
+        }
+        request.setStatus(decision);
+        request.setDecidedAt(Instant.now());
+        request.setSeen(true);
+        requestRepository.save(request);
+        log.info("User {} set request {} of trip {} to {}", userId, requestId, request.getTripId(), decision);
+        eventPublisher.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(
+                request.getRequesterId(), userId,
+                decision == JoinRequestStatus.ACCEPTED
+                        ? com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.JOIN_ACCEPTED
+                        : com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.JOIN_REJECTED,
+                com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.TRIP,
+                request.getTripId(), requestId, null));
+        return toResponses(List.of(request)).get(0);
+    }
+
+    /** Requests the user has sent, with their status (PENDING / ACCEPTED / REJECTED). */
+    @Transactional(readOnly = true)
+    public PageResponse<JoinRequestResponseDto> getSent(Pageable pageable, UUID userId) {
+        return toPageResponse(requestRepository.findAllByRequesterId(userId, pageable), pageable);
     }
 
     /** Requests for one trip; only its author may read them (they contain contacts). */
@@ -127,6 +176,6 @@ public class CompanionRequestService {
 
         return requests.stream().map(r -> new JoinRequestResponseDto(
                 r.getId(), r.getTripId(), destinations.get(r.getTripId()), users.get(r.getRequesterId()),
-                r.getContact(), r.getMessage(), r.isSeen(), r.getCreatedAt())).toList();
+                r.getContact(), r.getMessage(), r.isSeen(), r.getStatus(), r.getCreatedAt(), r.getDecidedAt())).toList();
     }
 }

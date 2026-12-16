@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.companion.internal.domain;
 
+import com.hush0k.shareRoute.companion.internal.enums.JoinRequestStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -41,6 +42,15 @@ public class CompanionRequest {
 
     @Column(name = "seen", nullable = false)
     private boolean seen;
+
+    /** PENDING until the trip author accepts or rejects it. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    @Builder.Default
+    private JoinRequestStatus status = JoinRequestStatus.PENDING;
+
+    @Column(name = "decided_at")
+    private Instant decidedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

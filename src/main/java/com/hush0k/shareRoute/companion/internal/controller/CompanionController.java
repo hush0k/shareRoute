@@ -45,7 +45,7 @@ public class CompanionController {
     // ---- trips ----
 
     @PostMapping("/trips")
-    @Operation(summary = "Publish a trip: start point from the map, destination, start date and number of days")
+    @Operation(summary = "Publish a trip: from (start point on the map) to (destination), from-to dates, number of people, transport and description")
     @ApiResponse(responseCode = "400", description = "Validation error",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<TripResponseDto> createTrip(
@@ -149,6 +149,47 @@ public class CompanionController {
             @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
         return ResponseEntity.ok(requestService.getForTrip(tripId, pageable, userId));
+    }
+
+    @PostMapping("/requests/{requestId}/accept")
+    @Operation(summary = "Accept a request to your trip", description = "Idempotent. The requester is notified. "
+            + "A rejected request cannot be accepted (409).")
+    @ApiResponse(responseCode = "403", description = "The request is not for your trip",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Request not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "409", description = "Request was already rejected",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<JoinRequestResponseDto> acceptRequest(
+            @PathVariable UUID requestId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(requestService.accept(requestId, userId));
+    }
+
+    @PostMapping("/requests/{requestId}/reject")
+    @Operation(summary = "Reject a request to your trip", description = "Idempotent. The requester sees status REJECTED "
+            + "and is notified. An accepted request cannot be rejected (409).")
+    @ApiResponse(responseCode = "403", description = "The request is not for your trip",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "404", description = "Request not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "409", description = "Request was already accepted",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<JoinRequestResponseDto> rejectRequest(
+            @PathVariable UUID requestId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(requestService.reject(requestId, userId));
+    }
+
+    @GetMapping("/requests/my")
+    @Operation(summary = "Requests you sent to other people's trips, with their status (PENDING / ACCEPTED / REJECTED)")
+    public ResponseEntity<PageResponse<JoinRequestResponseDto>> mySentRequests(
+            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(requestService.getSent(pageable, userId));
     }
 
     @GetMapping("/requests/incoming")

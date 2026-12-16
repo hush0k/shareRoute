@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.companion.internal.dto.response;
 
+import com.hush0k.shareRoute.companion.internal.enums.JoinRequestStatus;
 import com.hush0k.shareRoute.user.UserBriefDto;
 
 import java.time.Instant;
@@ -14,6 +15,9 @@ public record JoinRequestResponseDto(
         String contact,
         String message,
         boolean seen,
-        Instant createdAt
+        /** PENDING / ACCEPTED / REJECTED. */
+        JoinRequestStatus status,
+        Instant createdAt,
+        Instant decidedAt
 
 ) {}

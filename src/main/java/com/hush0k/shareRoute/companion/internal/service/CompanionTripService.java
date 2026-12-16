@@ -4,7 +4,9 @@ import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.companion.internal.domain.CompanionTrip;
 import com.hush0k.shareRoute.companion.internal.dto.request.TripCreateDto;
 import com.hush0k.shareRoute.companion.internal.dto.response.TripResponseDto;
+import com.hush0k.shareRoute.companion.internal.enums.JoinRequestStatus;
 import com.hush0k.shareRoute.companion.internal.enums.TripStatus;
+import com.hush0k.shareRoute.companion.internal.exception.InvalidTripDatesException;
 import com.hush0k.shareRoute.companion.internal.exception.TripAccessDeniedException;
 import com.hush0k.shareRoute.companion.internal.exception.TripNotFoundException;
 import com.hush0k.shareRoute.companion.internal.repository.CompanionRequestRepository;
@@ -22,10 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashSet;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -41,6 +43,9 @@ public class CompanionTripService {
     private final UserLookupPort userLookupPort;
 
     public TripResponseDto create(TripCreateDto dto, UUID userId) {
+        if (dto.endDate().isBefore(dto.startDate())) {
+            throw new InvalidTripDatesException();
+        }
         CompanionTrip trip = tripRepository.save(CompanionTrip.builder()
                 .userId(userId)
                 .originLat(dto.originLat())
@@ -48,7 +53,9 @@ public class CompanionTripService {
                 .originName(blankToNull(dto.originName()))
                 .destination(dto.destination().trim())
                 .startDate(dto.startDate())
-                .durationDays(dto.durationDays())
+                .endDate(dto.endDate())
+                .peopleCount(dto.peopleCount())
+                .transportType(dto.transportType())
                 .description(blankToNull(dto.description()))
                 .status(TripStatus.OPEN)
                 .build());
@@ -126,15 +133,23 @@ public class CompanionTripService {
         List<UUID> userIds = trips.stream().map(CompanionTrip::getUserId).distinct().toList();
         Map<UUID, UserBriefDto> users = userLookupPort.findBriefByUserId(userIds).stream()
                 .collect(Collectors.toMap(UserBriefDto::id, Function.identity()));
-        Set<UUID> requested = viewerId == null ? Set.of() : new HashSet<>(requestRepository.findRequestedTripIds(
-                viewerId, trips.stream().map(CompanionTrip::getId).toList()));
+        List<UUID> tripIds = trips.stream().map(CompanionTrip::getId).toList();
+        Map<UUID, JoinRequestStatus> myStatuses = new HashMap<>();
+        if (viewerId != null) {
+            requestRepository.findMyRequestStatuses(viewerId, tripIds)
+                    .forEach(row -> myStatuses.put((UUID) row[0], (JoinRequestStatus) row[1]));
+        }
+        Map<UUID, Long> accepted = new HashMap<>();
+        requestRepository.countByStatusPerTrip(JoinRequestStatus.ACCEPTED, tripIds)
+                .forEach(row -> accepted.put((UUID) row[0], (Long) row[1]));
 
         return trips.stream().map(t -> new TripResponseDto(
                 t.getId(), users.get(t.getUserId()),
                 t.getOriginLat(), t.getOriginLng(), t.getOriginName(),
-                t.getDestination(), t.getStartDate(), t.getDurationDays(),
-                t.getStartDate().plusDays(t.getDurationDays() - 1L),
-                t.getDescription(), t.getStatus(), requested.contains(t.getId()), null,
+                t.getDestination(), t.getStartDate(), t.getEndDate(),
+                (int) ChronoUnit.DAYS.between(t.getStartDate(), t.getEndDate()) + 1,
+                t.getPeopleCount(), accepted.getOrDefault(t.getId(), 0L), t.getTransportType(),
+                t.getDescription(), t.getStatus(), myStatuses.containsKey(t.getId()), myStatuses.get(t.getId()), null,
                 t.getCreatedAt(), t.getClosedAt())).toList();
     }
 

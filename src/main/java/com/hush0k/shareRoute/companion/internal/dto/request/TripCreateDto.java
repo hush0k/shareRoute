@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.companion.internal.dto.request;
 
+import com.hush0k.shareRoute.companion.internal.enums.TripTransportType;
 import jakarta.validation.constraints.*;
 
 import java.time.LocalDate;
@@ -16,14 +17,23 @@ public record TripCreateDto(
         @Size(max = 255)
         String originName,
 
+        /** Where the trip goes. */
         @NotBlank @Size(max = 255)
         String destination,
 
         @NotNull @FutureOrPresent
         LocalDate startDate,
 
-        @NotNull @Min(1) @Max(365)
-        Integer durationDays,
+        /** Last day of the trip; must not be before startDate. */
+        @NotNull
+        LocalDate endDate,
+
+        /** How many people the trip is for, the author included. */
+        @NotNull @Min(1) @Max(100)
+        Integer peopleCount,
+
+        @NotNull
+        TripTransportType transportType,
 
         @Size(max = 2000)
         String description

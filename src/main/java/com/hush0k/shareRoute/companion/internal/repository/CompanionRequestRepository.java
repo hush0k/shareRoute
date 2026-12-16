@@ -1,6 +1,7 @@
 package com.hush0k.shareRoute.companion.internal.repository;
 
 import com.hush0k.shareRoute.companion.internal.domain.CompanionRequest;
+import com.hush0k.shareRoute.companion.internal.enums.JoinRequestStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,6 +25,13 @@ public interface CompanionRequestRepository extends JpaRepository<CompanionReque
     @Query("select r from CompanionRequest r where r.tripOwnerId = :ownerId and r.seen = false order by r.createdAt")
     List<CompanionRequest> findUnseen(@Param("ownerId") UUID ownerId);
 
-    @Query("select r.tripId from CompanionRequest r where r.requesterId = :requesterId and r.tripId in :tripIds")
-    List<UUID> findRequestedTripIds(@Param("requesterId") UUID requesterId, @Param("tripIds") Collection<UUID> tripIds);
+    Page<CompanionRequest> findAllByRequesterId(UUID requesterId, Pageable pageable);
+
+    /** Rows of {tripId, status} for the requests the user has sent to the given trips. */
+    @Query("select r.tripId, r.status from CompanionRequest r where r.requesterId = :requesterId and r.tripId in :tripIds")
+    List<Object[]> findMyRequestStatuses(@Param("requesterId") UUID requesterId, @Param("tripIds") Collection<UUID> tripIds);
+
+    /** Rows of {tripId, count} of accepted requests per trip. */
+    @Query("select r.tripId, count(r) from CompanionRequest r where r.status = :status and r.tripId in :tripIds group by r.tripId")
+    List<Object[]> countByStatusPerTrip(@Param("status") JoinRequestStatus status, @Param("tripIds") Collection<UUID> tripIds);
 }

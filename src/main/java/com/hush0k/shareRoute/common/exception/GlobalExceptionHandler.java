@@ -11,7 +11,10 @@ import com.hush0k.shareRoute.comment.internal.exception.CommentPostNotFoundExcep
 import com.hush0k.shareRoute.comment.internal.exception.CommentRouteNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentException;
 import com.hush0k.shareRoute.companion.internal.exception.DuplicateJoinRequestException;
+import com.hush0k.shareRoute.companion.internal.exception.InvalidTripDatesException;
+import com.hush0k.shareRoute.companion.internal.exception.JoinRequestNotFoundException;
 import com.hush0k.shareRoute.companion.internal.exception.OwnTripRequestException;
+import com.hush0k.shareRoute.companion.internal.exception.RequestAlreadyDecidedException;
 import com.hush0k.shareRoute.companion.internal.exception.TripAccessDeniedException;
 import com.hush0k.shareRoute.companion.internal.exception.TripClosedException;
 import com.hush0k.shareRoute.companion.internal.exception.TripNotFoundException;
@@ -703,6 +706,27 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(),
                 List.of()
         ));
+    }
+
+    @ExceptionHandler(InvalidTripDatesException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidTripDates(InvalidTripDatesException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(), "INVALID_TRIP_DATES", resolve(ex),
+                Instant.now(), request.getRequestURI(), List.of()));
+    }
+
+    @ExceptionHandler(JoinRequestNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleJoinRequestNotFound(JoinRequestNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(), "COMPANION_REQUEST_NOT_FOUND", resolve(ex),
+                Instant.now(), request.getRequestURI(), List.of()));
+    }
+
+    @ExceptionHandler(RequestAlreadyDecidedException.class)
+    public ResponseEntity<ErrorResponse> handleRequestAlreadyDecided(RequestAlreadyDecidedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(
+                HttpStatus.CONFLICT.value(), "COMPANION_REQUEST_ALREADY_DECIDED", resolve(ex),
+                Instant.now(), request.getRequestURI(), List.of()));
     }
 
     @ExceptionHandler(OwnTripRequestException.class)
