@@ -9,6 +9,11 @@ import com.hush0k.shareRoute.comment.internal.exception.CommentAccessDeniedExcep
 import com.hush0k.shareRoute.comment.internal.exception.CommentNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.CommentPostNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentException;
+import com.hush0k.shareRoute.companion.internal.exception.DuplicateJoinRequestException;
+import com.hush0k.shareRoute.companion.internal.exception.OwnTripRequestException;
+import com.hush0k.shareRoute.companion.internal.exception.TripAccessDeniedException;
+import com.hush0k.shareRoute.companion.internal.exception.TripClosedException;
+import com.hush0k.shareRoute.companion.internal.exception.TripNotFoundException;
 import com.hush0k.shareRoute.followers.internal.exception.UserAlreadyFollowUserException;
 import com.hush0k.shareRoute.followers.internal.exception.UserFollowThemselvesException;
 import com.hush0k.shareRoute.gamefication.internal.achievement.exceptions.AchievementConditionNotFoundException;
@@ -615,6 +620,68 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ErrorResponse(
                 HttpStatus.SERVICE_UNAVAILABLE.value(),
                 "MEDIA_STORAGE_ERROR",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    // --- companion ---
+
+    @ExceptionHandler(TripNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleTripNotFound(TripNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                "COMPANION_TRIP_NOT_FOUND",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(TripAccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleTripAccessDenied(TripAccessDeniedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                "COMPANION_TRIP_ACCESS_DENIED",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(TripClosedException.class)
+    public ResponseEntity<ErrorResponse> handleTripClosed(TripClosedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "COMPANION_TRIP_CLOSED",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(OwnTripRequestException.class)
+    public ResponseEntity<ErrorResponse> handleOwnTripRequest(OwnTripRequestException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                "COMPANION_OWN_TRIP_REQUEST",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(DuplicateJoinRequestException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateJoinRequest(DuplicateJoinRequestException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "COMPANION_DUPLICATE_REQUEST",
                 resolve(ex),
                 Instant.now(),
                 request.getRequestURI(),
