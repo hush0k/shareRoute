@@ -4,7 +4,11 @@ import com.hush0k.shareRoute.auth.CurrentUser;
 import com.hush0k.shareRoute.comment.internal.dto.request.CommentCreateDto;
 import com.hush0k.shareRoute.comment.internal.dto.request.CommentUpdateDto;
 import com.hush0k.shareRoute.comment.internal.dto.response.CommentResponseDto;
+import com.hush0k.shareRoute.comment.internal.dto.response.CommentLikeStateDto;
+import com.hush0k.shareRoute.comment.internal.enums.CommentSort;
+import com.hush0k.shareRoute.comment.internal.service.CommentLikeService;
 import com.hush0k.shareRoute.comment.internal.service.CommentService;
+import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.common.exception.ErrorResponse;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +35,7 @@ import java.util.UUID;
 public class CommentController {
 
     private final CommentService commentService;
+    private final CommentLikeService commentLikeService;
 
     @PostMapping("/post/{postId}/comments")
     @Operation(summary = "Comment on a post or reply to a comment",
@@ -48,14 +53,18 @@ public class CommentController {
     }
 
     @GetMapping("/post/{postId}/comments")
-    @Operation(summary = "Top-level comments of a post (newest first by default), with repliesCount")
+    @Operation(summary = "Top-level comments of a post, with repliesCount and likesCount",
+            description = "sort=recent (default) - newest first; sort=popular - most liked first, ties by newest. "
+                    + "The sort parameter of the paging is ignored.")
     @ApiResponse(responseCode = "404", description = "Post not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<PageResponse<CommentResponseDto>> getComments(
             @PathVariable UUID postId,
-            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+            @RequestParam(defaultValue = "recent") CommentSort sort,
+            @PageableDefault Pageable pageable,
+            @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
-        return ResponseEntity.ok(commentService.getPostComments(postId, pageable));
+        return ResponseEntity.ok(commentService.getPostComments(postId, sort, pageable, userId));
     }
 
     @GetMapping("/comment/{commentId}/replies")
@@ -64,9 +73,10 @@ public class CommentController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<PageResponse<CommentResponseDto>> getReplies(
             @PathVariable UUID commentId,
-            @PageableDefault(sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable
+            @PageableDefault(sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable,
+            @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
-        return ResponseEntity.ok(commentService.getReplies(commentId, pageable));
+        return ResponseEntity.ok(commentService.getReplies(commentId, pageable, userId));
     }
 
     @PatchMapping("/comment/{commentId}")
@@ -97,5 +107,38 @@ public class CommentController {
     ) {
         commentService.delete(commentId, userId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/comment/{commentId}/like")
+    @Operation(summary = "Like a comment", description = "Idempotent: liking an already liked comment changes nothing")
+    @ApiResponse(responseCode = "404", description = "Comment not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<CommentLikeStateDto> like(
+            @PathVariable UUID commentId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(commentLikeService.like(commentId, userId));
+    }
+
+    @DeleteMapping("/comment/{commentId}/like")
+    @Operation(summary = "Remove your like from a comment", description = "Idempotent: succeeds even if it was not liked")
+    @ApiResponse(responseCode = "404", description = "Comment not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<CommentLikeStateDto> unlike(
+            @PathVariable UUID commentId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(commentLikeService.unlike(commentId, userId));
+    }
+
+    @GetMapping("/comment/{commentId}/likes")
+    @Operation(summary = "Users who liked a comment")
+    @ApiResponse(responseCode = "404", description = "Comment not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PageResponse<UserBriefDto>> likes(
+            @PathVariable UUID commentId,
+            Pageable pageable
+    ) {
+        return ResponseEntity.ok(commentLikeService.getLikers(commentId, pageable));
     }
 }

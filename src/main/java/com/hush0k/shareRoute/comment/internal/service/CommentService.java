@@ -8,6 +8,8 @@ import com.hush0k.shareRoute.comment.internal.exception.CommentAccessDeniedExcep
 import com.hush0k.shareRoute.comment.internal.exception.CommentNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.CommentPostNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentException;
+import com.hush0k.shareRoute.comment.internal.enums.CommentSort;
+import com.hush0k.shareRoute.comment.internal.repository.CommentLikeRepository;
 import com.hush0k.shareRoute.comment.internal.repository.CommentRepository;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.post.PostLookupPort;
@@ -21,7 +23,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -40,6 +45,7 @@ import java.util.stream.Collectors;
 public class CommentService {
 
     private final CommentRepository commentRepository;
+    private final CommentLikeRepository likeRepository;
     private final PostLookupPort postLookupPort;
     private final UserLookupPort userLookupPort;
     private final ApplicationEventPublisher eventPublisher;
@@ -55,7 +61,7 @@ public class CommentService {
             Optional<Comment> existing = commentRepository.findByUserIdAndClientId(userId, dto.clientId());
             if (existing.isPresent()) {
                 log.info("Comment with clientId {} already exists, returning it", dto.clientId());
-                return toResponses(List.of(existing.get())).get(0);
+                return toResponses(List.of(existing.get()), userId).get(0);
             }
         }
 
@@ -78,7 +84,7 @@ public class CommentService {
                 .content(dto.content().strip())
                 .build());
         eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.COMMENT_CREATED));
-        return toResponses(List.of(saved)).get(0);
+        return toResponses(List.of(saved), userId).get(0);
     }
 
     public CommentResponseDto update(UUID commentId, CommentUpdateDto dto, UUID userId) {
@@ -88,7 +94,7 @@ public class CommentService {
             throw new CommentAccessDeniedException(commentId);
         }
         comment.setContent(dto.content().strip());
-        return toResponses(List.of(commentRepository.save(comment))).get(0);
+        return toResponses(List.of(commentRepository.save(comment)), userId).get(0);
     }
 
     /** Allowed for the comment author and for the author of the post. Replies are deleted with their parent. */
@@ -107,17 +113,21 @@ public class CommentService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<CommentResponseDto> getPostComments(UUID postId, Pageable pageable) {
+    public PageResponse<CommentResponseDto> getPostComments(UUID postId, CommentSort sort, Pageable pageable, UUID viewerId) {
         requirePostAuthor(postId);
-        Page<Comment> page = commentRepository.findAllByPostIdAndParentIdIsNull(postId, pageable);
-        return toPageResponse(page, pageable);
+        Pageable paging = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                sort == CommentSort.POPULAR ? Sort.unsorted() : Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Comment> page = sort == CommentSort.POPULAR
+                ? commentRepository.findTopLevelByPostIdPopular(postId, paging)
+                : commentRepository.findAllByPostIdAndParentIdIsNull(postId, paging);
+        return toPageResponse(page, paging, viewerId);
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<CommentResponseDto> getReplies(UUID commentId, Pageable pageable) {
+    public PageResponse<CommentResponseDto> getReplies(UUID commentId, Pageable pageable, UUID viewerId) {
         findComment(commentId);
         Page<Comment> page = commentRepository.findAllByParentId(commentId, pageable);
-        return toPageResponse(page, pageable);
+        return toPageResponse(page, pageable, viewerId);
     }
 
     @Transactional(readOnly = true)
@@ -125,11 +135,11 @@ public class CommentService {
         return commentRepository.countByPostId(postId);
     }
 
-    private PageResponse<CommentResponseDto> toPageResponse(Page<Comment> page, Pageable pageable) {
-        return PageResponse.of(new PageImpl<>(toResponses(page.getContent()), pageable, page.getTotalElements()));
+    private PageResponse<CommentResponseDto> toPageResponse(Page<Comment> page, Pageable pageable, UUID viewerId) {
+        return PageResponse.of(new PageImpl<>(toResponses(page.getContent(), viewerId), pageable, page.getTotalElements()));
     }
 
-    private List<CommentResponseDto> toResponses(List<Comment> comments) {
+    private List<CommentResponseDto> toResponses(List<Comment> comments, UUID viewerId) {
         if (comments.isEmpty()) {
             return List.of();
         }
@@ -144,9 +154,15 @@ public class CommentService {
                     .forEach(r -> replies.put(r.getParentId(), r.getReplies()));
         }
 
+        List<UUID> ids = comments.stream().map(Comment::getId).toList();
+        Map<UUID, Long> likes = new HashMap<>();
+        likeRepository.countByCommentIds(ids).forEach(l -> likes.put(l.getCommentId(), l.getLikes()));
+        Set<UUID> liked = viewerId == null ? Set.of() : likeRepository.findLikedCommentIds(viewerId, ids);
+
         return comments.stream()
                 .map(c -> new CommentResponseDto(c.getId(), c.getClientId(), c.getPostId(), c.getParentId(),
                         users.get(c.getUserId()), c.getContent(), replies.getOrDefault(c.getId(), 0L),
+                        likes.getOrDefault(c.getId(), 0L), liked.contains(c.getId()),
                         c.getCreatedAt(), c.getUpdatedAt()))
                 .toList();
     }

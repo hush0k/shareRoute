@@ -16,6 +16,9 @@ public record CommentResponseDto(
         String content,
         /** Number of replies; always 0 for replies themselves. */
         long repliesCount,
+        long likesCount,
+        /** Whether the caller has liked this comment. */
+        boolean likedByMe,
         Instant createdAt,
         Instant updatedAt
 

@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 class CommentServiceTest {
 
     @Mock CommentRepository commentRepository;
+    @Mock com.hush0k.shareRoute.comment.internal.repository.CommentLikeRepository likeRepository;
     @Mock PostLookupPort postLookupPort;
     @Mock UserLookupPort userLookupPort;
     @Mock ApplicationEventPublisher eventPublisher;
