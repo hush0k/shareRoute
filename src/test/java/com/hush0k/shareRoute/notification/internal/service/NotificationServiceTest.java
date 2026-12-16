@@ -31,6 +31,7 @@ class NotificationServiceTest {
     @Mock NotificationRepository notificationRepository;
     @Mock UserLookupPort userLookupPort;
     @Mock com.hush0k.shareRoute.notification.internal.websocket.NotificationWebSocketHandler streamService;
+    @Mock com.hush0k.shareRoute.companion.CompanionLookupPort companionLookupPort;
     @InjectMocks NotificationService service;
 
     final UUID recipient = UUID.randomUUID();
@@ -109,5 +110,43 @@ class NotificationServiceTest {
         when(notificationRepository.findByIdAndRecipientId(id, recipient)).thenReturn(Optional.of(n));
         service.markRead(id, recipient);
         assertThat(n.isRead()).isTrue();
+    }
+
+    @Test
+    void countsAreGroupedAndAllGroupsPresent() {
+        when(notificationRepository.countsByType(recipient)).thenReturn(List.<Object[]>of(
+                new Object[]{Type.POST_LIKE, 3L, 2L}, new Object[]{Type.COMMENT_LIKE, 1L, 0L},
+                new Object[]{Type.JOIN_REQUEST, 2L, 1L}));
+
+        var counts = service.counts(recipient);
+
+        assertThat(counts.total()).isEqualTo(6);
+        assertThat(counts.unread()).isEqualTo(3);
+        assertThat(counts.groups()).hasSize(com.hush0k.shareRoute.notification.internal.enums.NotificationGroup.values().length);
+        assertThat(counts.groups().get(com.hush0k.shareRoute.notification.internal.enums.NotificationGroup.LIKES))
+                .isEqualTo(new com.hush0k.shareRoute.notification.internal.dto.NotificationCountsDto.GroupCount(4, 2));
+        assertThat(counts.groups().get(com.hush0k.shareRoute.notification.internal.enums.NotificationGroup.FOLLOWS).total()).isZero();
+    }
+
+    @Test
+    void joinNotificationsCarryRequestStatus() {
+        UUID live = UUID.randomUUID();
+        UUID gone = UUID.randomUUID();
+        Notification a = Notification.builder().id(UUID.randomUUID()).recipientId(recipient).type(Type.JOIN_REQUEST)
+                .targetType(TargetType.TRIP).targetId(target).refId(live).build();
+        Notification b = Notification.builder().id(UUID.randomUUID()).recipientId(recipient).type(Type.JOIN_REQUEST)
+                .targetType(TargetType.TRIP).targetId(target).refId(gone).build();
+        Notification c = Notification.builder().id(UUID.randomUUID()).recipientId(recipient).type(Type.POST_LIKE)
+                .targetType(TargetType.POST).targetId(target).build();
+        when(companionLookupPort.requestStatuses(any())).thenReturn(java.util.Map.of(live, "ACCEPTED"));
+        when(notificationRepository.findAllByRecipientIdAndTypeIn(eq(recipient), any(), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(a, b, c)));
+
+        var page = service.getNotifications(recipient, false,
+                com.hush0k.shareRoute.notification.internal.enums.NotificationGroup.COMPANIONS.types(),
+                org.springframework.data.domain.PageRequest.of(0, 10));
+
+        assertThat(page.content()).extracting(NotificationResponseDto::requestStatus)
+                .containsExactly("ACCEPTED", "WITHDRAWN", null);
     }
 }

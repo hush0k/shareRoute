@@ -11,12 +11,17 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface CompanionRequestRepository extends JpaRepository<CompanionRequest, UUID> {
 
     boolean existsByTripIdAndRequesterId(UUID tripId, UUID requesterId);
+
+    Optional<CompanionRequest> findByTripIdAndRequesterId(UUID tripId, UUID requesterId);
+
+    long countByTripIdAndStatus(UUID tripId, JoinRequestStatus status);
 
     Page<CompanionRequest> findAllByTripId(UUID tripId, Pageable pageable);
 
@@ -34,4 +39,9 @@ public interface CompanionRequestRepository extends JpaRepository<CompanionReque
     /** Rows of {tripId, count} of accepted requests per trip. */
     @Query("select r.tripId, count(r) from CompanionRequest r where r.status = :status and r.tripId in :tripIds group by r.tripId")
     List<Object[]> countByStatusPerTrip(@Param("status") JoinRequestStatus status, @Param("tripIds") Collection<UUID> tripIds);
+
+    /** Rows of {tripId, requesterId} of accepted requests, earliest accepted first. */
+    @Query("select r.tripId, r.requesterId from CompanionRequest r where r.status = com.hush0k.shareRoute.companion.internal.enums.JoinRequestStatus.ACCEPTED " +
+            "and r.tripId in :tripIds order by r.decidedAt, r.createdAt")
+    List<Object[]> findAcceptedMembers(@Param("tripIds") Collection<UUID> tripIds);
 }

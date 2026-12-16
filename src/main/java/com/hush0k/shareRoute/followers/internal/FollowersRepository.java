@@ -30,6 +30,13 @@ public interface FollowersRepository extends JpaRepository<Followers, UUID> {
             "where f.followingId in :userIds group by f.followingId")
     List<FollowersCount> countFollowersOf(@Param("userIds") Collection<UUID> userIds);
 
+    /** For each of {@code userIds}, how many of the people {@code viewerId} follows follow it (userId / followers). */
+    @Query("select f2.followingId as userId, count(f2) as followers from Followers f1, Followers f2 " +
+            "where f1.followerId = :viewerId and f2.followerId = f1.followingId and f2.followingId in :userIds " +
+            "group by f2.followingId")
+    List<FollowersCount> countFollowedByViewerWhoFollow(@Param("viewerId") UUID viewerId,
+                                                        @Param("userIds") Collection<UUID> userIds);
+
     /** People followed by the people {@code userId} follows, with how many of them follow each candidate. */
     @Query(value = """
             select f2.following_id as userId, count(*) as mutual

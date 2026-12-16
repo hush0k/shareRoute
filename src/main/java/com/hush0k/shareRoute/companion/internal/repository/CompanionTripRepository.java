@@ -5,6 +5,7 @@ import com.hush0k.shareRoute.companion.internal.enums.TripStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -14,12 +15,12 @@ import java.util.List;
 import java.util.UUID;
 
 @Repository
-public interface CompanionTripRepository extends JpaRepository<CompanionTrip, UUID> {
+public interface CompanionTripRepository extends JpaRepository<CompanionTrip, UUID>, JpaSpecificationExecutor<CompanionTrip> {
 
-    @Query("select t from CompanionTrip t where t.status = :status and t.startDate >= :from " +
-            "and lower(t.destination) like :pattern")
-    Page<CompanionTrip> search(@Param("status") TripStatus status, @Param("from") LocalDate from,
-                               @Param("pattern") String pattern, Pageable pageable);
+    /** Rows of {destination, count} of open upcoming trips, most popular first (case-insensitive grouping). */
+    @Query("select min(t.destination), count(t) from CompanionTrip t where t.status = :status and t.startDate >= :from " +
+            "group by lower(t.destination) order by count(t) desc, min(t.destination)")
+    List<Object[]> popularDestinations(@Param("status") TripStatus status, @Param("from") LocalDate from, Pageable pageable);
 
     Page<CompanionTrip> findAllByUserId(UUID userId, Pageable pageable);
 

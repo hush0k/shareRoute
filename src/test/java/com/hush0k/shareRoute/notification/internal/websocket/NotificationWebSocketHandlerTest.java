@@ -35,7 +35,7 @@ class NotificationWebSocketHandlerTest {
 
     private NotificationResponseDto dto() {
         return new NotificationResponseDto(UUID.randomUUID(), Type.RANK_UP, null, TargetType.RANK,
-                UUID.randomUUID(), null, null, false, Instant.now());
+                UUID.randomUUID(), null, null, null, false, Instant.now());
     }
 
     @Test

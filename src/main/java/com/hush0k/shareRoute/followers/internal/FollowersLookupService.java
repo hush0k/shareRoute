@@ -7,8 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -23,5 +25,15 @@ public class FollowersLookupService implements FollowersLookupPort {
             return Set.of();
         }
         return followersRepository.findFollowingIdsAmong(followerId, List.copyOf(userIds));
+    }
+
+    @Override
+    public Map<UUID, Long> mutualFollowCounts(UUID viewerId, Collection<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        return followersRepository.countFollowedByViewerWhoFollow(viewerId, List.copyOf(userIds)).stream()
+                .collect(Collectors.toMap(FollowersRepository.FollowersCount::getUserId,
+                        FollowersRepository.FollowersCount::getFollowers));
     }
 }

@@ -12,6 +12,7 @@ import com.hush0k.shareRoute.companion.internal.dto.request.TripCreateDto;
 import com.hush0k.shareRoute.companion.internal.exception.*;
 import com.hush0k.shareRoute.companion.internal.repository.CompanionRequestRepository;
 import com.hush0k.shareRoute.companion.internal.repository.CompanionTripRepository;
+import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.user.UserLookupPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,10 @@ class CompanionServicesTest {
     @Mock CompanionTripRepository tripRepository;
     @Mock CompanionRequestRepository requestRepository;
     @Mock UserLookupPort userLookupPort;
+    @Mock com.hush0k.shareRoute.geography.GeographyLookupPort geographyLookupPort;
+    @Mock com.hush0k.shareRoute.followers.FollowersLookupPort followersLookupPort;
+    @Mock com.hush0k.shareRoute.route.RouteLookupPort routeLookupPort;
+    @Mock jakarta.persistence.EntityManager entityManager;
     @Mock ApplicationEventPublisher eventPublisher;
 
     CompanionTripService tripService;
@@ -51,8 +56,8 @@ class CompanionServicesTest {
 
     @BeforeEach
     void setUp() {
-        tripService = new CompanionTripService(tripRepository, requestRepository, userLookupPort);
-        requestService = new CompanionRequestService(requestRepository, tripRepository, tripService, userLookupPort, eventPublisher);
+        tripService = new CompanionTripService(tripRepository, requestRepository, userLookupPort, geographyLookupPort, followersLookupPort, routeLookupPort, entityManager);
+        requestService = new CompanionRequestService(requestRepository, tripRepository, tripService, userLookupPort, eventPublisher, followersLookupPort);
         trip = CompanionTrip.builder().id(tripId).userId(ownerId).destination("Almaty")
                 .startDate(LocalDate.now().plusDays(3)).endDate(LocalDate.now().plusDays(7)).peopleCount(3).status(TripStatus.OPEN).build();
         when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
@@ -164,9 +169,142 @@ class CompanionServicesTest {
     @Test
     void tripEndBeforeStartIsRejected() {
         TripCreateDto bad = new TripCreateDto(43.0, 76.0, "Almaty", "Astana", LocalDate.now().plusDays(5),
-                LocalDate.now().plusDays(2), 2, TripTransportType.TRAIN, null);
+                LocalDate.now().plusDays(2), 2, TripTransportType.TRAIN, null, null, null, null, null, null, null, null);
         assertThatThrownBy(() -> tripService.create(bad, userId)).isInstanceOf(InvalidTripDatesException.class);
         verify(tripRepository, never()).save(any());
+    }
+
+    @Test
+    void createStoresCountryBudgetAndTags() {
+        UUID countryId = UUID.randomUUID();
+        when(geographyLookupPort.resolveCountryId(countryId, null)).thenReturn(countryId);
+        TripCreateDto dto = new TripCreateDto(43.0, 76.0, null, "Issyk-Kul", LocalDate.now().plusDays(2),
+                LocalDate.now().plusDays(6), 4, TripTransportType.PERSONAL_CAR, null, countryId, 45_000,
+                java.util.Set.of(com.hush0k.shareRoute.companion.internal.enums.TripTag.HIKING,
+                        com.hush0k.shareRoute.companion.internal.enums.TripTag.BUDGET),
+                null, null, null, null);
+
+        var result = tripService.create(dto, ownerId);
+
+        assertThat(result.countryId()).isEqualTo(countryId);
+        assertThat(result.budgetPerPerson()).isEqualTo(45_000);
+        assertThat(result.tags()).containsExactly(com.hush0k.shareRoute.companion.internal.enums.TripTag.HIKING,
+                com.hush0k.shareRoute.companion.internal.enums.TripTag.BUDGET);
+    }
+
+    @Test
+    void responseHasAcceptedMembersAndMutualFriends() {
+        UUID memberId = UUID.randomUUID();
+        UserBriefDto member = UserBriefDto.builder().id(memberId).build();
+        when(userLookupPort.findBriefByUserId(any())).thenAnswer(i -> ((List<UUID>) i.getArgument(0)).stream()
+                .map(id -> UserBriefDto.builder().id(id).build()).toList());
+        when(requestRepository.findAcceptedMembers(any())).thenReturn(List.<Object[]>of(new Object[]{tripId, memberId}));
+        when(followersLookupPort.mutualFollowCounts(eq(userId), any())).thenReturn(java.util.Map.of(ownerId, 3L));
+
+        var dto = tripService.get(tripId, userId);
+
+        assertThat(dto.acceptedMembers()).extracting(UserBriefDto::id).containsExactly(memberId);
+        assertThat(dto.mutualFriendsCount()).isEqualTo(3);
+        assertThat(tripService.get(tripId, ownerId).mutualFriendsCount()).isZero();
+    }
+
+    @Test
+    void createRequiresTransport() {
+        TripCreateDto dto = new TripCreateDto(43.0, 76.0, null, "X", LocalDate.now().plusDays(2),
+                LocalDate.now().plusDays(3), 2, null, null, null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> tripService.create(dto, ownerId))
+                .isInstanceOf(com.hush0k.shareRoute.companion.internal.exception.TripTransportRequiredException.class);
+    }
+
+    @Test
+    void createKeepsAllTransportsAndPlanInOrder() {
+        TripCreateDto dto = new TripCreateDto(43.0, 76.0, null, "X", LocalDate.now().plusDays(2),
+                LocalDate.now().plusDays(3), 2, null, null, null, null, null,
+                new java.util.LinkedHashSet<>(List.of(TripTransportType.WALKING, TripTransportType.PERSONAL_CAR)),
+                com.hush0k.shareRoute.companion.internal.enums.JoinPolicy.FOLLOWERS, null,
+                List.of(new com.hush0k.shareRoute.companion.internal.dto.request.PlanStepDto(2, "Summit"),
+                        new com.hush0k.shareRoute.companion.internal.dto.request.PlanStepDto(1, "Base camp")));
+
+        var result = tripService.create(dto, ownerId);
+
+        assertThat(result.transportType()).isEqualTo(TripTransportType.WALKING);
+        assertThat(result.transportTypes()).containsExactlyInAnyOrder(TripTransportType.WALKING, TripTransportType.PERSONAL_CAR);
+        assertThat(result.joinPolicy()).isEqualTo(com.hush0k.shareRoute.companion.internal.enums.JoinPolicy.FOLLOWERS);
+        assertThat(result.plan()).extracting(com.hush0k.shareRoute.companion.internal.dto.request.PlanStepDto::title)
+                .containsExactly("Base camp", "Summit");
+        assertThat(result.plan()).extracting(com.hush0k.shareRoute.companion.internal.dto.request.PlanStepDto::order)
+                .containsExactly(1, 2);
+    }
+
+    @Test
+    void attachedRouteMustBeYours() {
+        UUID routeId = UUID.randomUUID();
+        when(routeLookupPort.findAuthorId(routeId)).thenReturn(Optional.of(UUID.randomUUID()));
+        TripCreateDto dto = new TripCreateDto(43.0, 76.0, null, "X", LocalDate.now().plusDays(2),
+                LocalDate.now().plusDays(3), 2, TripTransportType.TRAIN, null, null, null, null, null, null, routeId, null);
+        assertThatThrownBy(() -> tripService.create(dto, ownerId))
+                .isInstanceOf(com.hush0k.shareRoute.companion.internal.exception.TripRouteNotFoundException.class);
+    }
+
+    @Test
+    void followersPolicyRejectsStrangersAndAcceptsFollowers() {
+        trip.setJoinPolicy(com.hush0k.shareRoute.companion.internal.enums.JoinPolicy.FOLLOWERS);
+        when(followersLookupPort.followedAmong(userId, List.of(ownerId))).thenReturn(java.util.Set.of());
+        assertThatThrownBy(() -> requestService.create(tripId, new JoinRequestCreateDto("x", null), userId))
+                .isInstanceOf(com.hush0k.shareRoute.companion.internal.exception.JoinNotAllowedException.class);
+
+        when(followersLookupPort.followedAmong(userId, List.of(ownerId))).thenReturn(java.util.Set.of(ownerId));
+        assertThat(requestService.create(tripId, new JoinRequestCreateDto("x", null), userId).status())
+                .isEqualTo(JoinRequestStatus.PENDING);
+    }
+
+    @Test
+    void friendsPolicyNeedsFollowBackFromAuthor() {
+        trip.setJoinPolicy(com.hush0k.shareRoute.companion.internal.enums.JoinPolicy.FRIENDS);
+        when(followersLookupPort.followedAmong(userId, List.of(ownerId))).thenReturn(java.util.Set.of(ownerId));
+        when(followersLookupPort.followedAmong(ownerId, List.of(userId))).thenReturn(java.util.Set.of());
+        assertThatThrownBy(() -> requestService.create(tripId, new JoinRequestCreateDto("x", null), userId))
+                .isInstanceOf(com.hush0k.shareRoute.companion.internal.exception.JoinNotAllowedException.class);
+
+        when(followersLookupPort.followedAmong(ownerId, List.of(userId))).thenReturn(java.util.Set.of(userId));
+        requestService.create(tripId, new JoinRequestCreateDto("x", null), userId);
+    }
+
+    @Test
+    void withdrawDeletesPendingButNotRejected() {
+        CompanionRequest pending = pendingRequest();
+        when(requestRepository.findByTripIdAndRequesterId(tripId, userId)).thenReturn(Optional.of(pending));
+        requestService.withdraw(tripId, userId);
+        verify(requestRepository).delete(pending);
+
+        pending.setStatus(JoinRequestStatus.REJECTED);
+        assertThatThrownBy(() -> requestService.withdraw(tripId, userId)).isInstanceOf(RequestAlreadyDecidedException.class);
+
+        when(requestRepository.findByTripIdAndRequesterId(tripId, userId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> requestService.withdraw(tripId, userId)).isInstanceOf(JoinRequestNotFoundException.class);
+    }
+
+    @Test
+    void onlyOwnerCanEditAndNotBelowAcceptedCount() {
+        var rename = new com.hush0k.shareRoute.companion.internal.dto.request.TripUpdateDto(null, null, null, "Kolsai",
+                null, null, null, null, null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> tripService.update(tripId, rename, userId)).isInstanceOf(TripAccessDeniedException.class);
+
+        assertThat(tripService.update(tripId, rename, ownerId).destination()).isEqualTo("Kolsai");
+
+        when(requestRepository.countByTripIdAndStatus(tripId, JoinRequestStatus.ACCEPTED)).thenReturn(2L);
+        var shrink = new com.hush0k.shareRoute.companion.internal.dto.request.TripUpdateDto(null, null, null, null,
+                null, null, 2, null, null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> tripService.update(tripId, shrink, ownerId))
+                .isInstanceOf(com.hush0k.shareRoute.companion.internal.exception.InvalidPeopleCountException.class);
+    }
+
+    @Test
+    void closedTripCannotBeEdited() {
+        trip.setStatus(TripStatus.CLOSED);
+        var rename = new com.hush0k.shareRoute.companion.internal.dto.request.TripUpdateDto(null, null, null, "Kolsai",
+                null, null, null, null, null, null, null, null, null, null, null);
+        assertThatThrownBy(() -> tripService.update(tripId, rename, ownerId)).isInstanceOf(TripClosedException.class);
     }
 
     @Test

@@ -5,6 +5,10 @@ import com.hush0k.shareRoute.companion.internal.domain.CompanionRequest;
 import com.hush0k.shareRoute.companion.internal.domain.CompanionTrip;
 import com.hush0k.shareRoute.companion.internal.dto.request.JoinRequestCreateDto;
 import com.hush0k.shareRoute.companion.internal.dto.response.JoinRequestResponseDto;
+import com.hush0k.shareRoute.companion.internal.dto.response.TripResponseDto;
+import com.hush0k.shareRoute.companion.internal.enums.JoinPolicy;
+import com.hush0k.shareRoute.companion.internal.exception.JoinNotAllowedException;
+import com.hush0k.shareRoute.followers.FollowersLookupPort;
 import com.hush0k.shareRoute.companion.internal.enums.JoinRequestStatus;
 import com.hush0k.shareRoute.companion.internal.enums.TripStatus;
 import com.hush0k.shareRoute.companion.internal.exception.DuplicateJoinRequestException;
@@ -44,6 +48,7 @@ public class CompanionRequestService {
     private final CompanionTripService tripService;
     private final UserLookupPort userLookupPort;
     private final ApplicationEventPublisher eventPublisher;
+    private final FollowersLookupPort followersLookupPort;
 
     /** Sends a request to join; the trip author is notified (see {@link CompanionNotificationService}). */
     public JoinRequestResponseDto create(UUID tripId, JoinRequestCreateDto dto, UUID userId) {
@@ -57,6 +62,7 @@ public class CompanionRequestService {
         if (requestRepository.existsByTripIdAndRequesterId(tripId, userId)) {
             throw new DuplicateJoinRequestException(tripId);
         }
+        checkJoinPolicy(trip, userId);
 
         CompanionRequest request = requestRepository.save(CompanionRequest.builder()
                 .tripId(tripId)
@@ -72,6 +78,35 @@ public class CompanionRequestService {
         eventPublisher.publishEvent(new com.hush0k.shareRoute.common.event.UserNotificationEvent(trip.getUserId(), userId,
                 com.hush0k.shareRoute.common.event.UserNotificationEvent.Type.JOIN_REQUEST, com.hush0k.shareRoute.common.event.UserNotificationEvent.TargetType.TRIP, tripId, request.getId(), null));
         return toResponses(List.of(request)).get(0);
+    }
+
+    private void checkJoinPolicy(CompanionTrip trip, UUID userId) {
+        UUID owner = trip.getUserId();
+        boolean follows = trip.getJoinPolicy() == JoinPolicy.ALL
+                || followersLookupPort.followedAmong(userId, List.of(owner)).contains(owner);
+        boolean allowed = switch (trip.getJoinPolicy()) {
+            case ALL -> true;
+            case FOLLOWERS -> follows;
+            case FRIENDS -> follows && followersLookupPort.followedAmong(owner, List.of(userId)).contains(userId);
+        };
+        if (!allowed) {
+            log.warn("User {} is not allowed by join policy {} to join trip {}", userId, trip.getJoinPolicy(), trip.getId());
+            throw new JoinNotAllowedException(trip.getId());
+        }
+    }
+
+    /**
+     * Takes back your own request (leaves the group if it was accepted). A rejected request stays, so that it
+     * cannot be resent over and over.
+     */
+    public void withdraw(UUID tripId, UUID userId) {
+        CompanionRequest request = requestRepository.findByTripIdAndRequesterId(tripId, userId)
+                .orElseThrow(() -> new JoinRequestNotFoundException(tripId));
+        if (request.getStatus() == JoinRequestStatus.REJECTED) {
+            throw new RequestAlreadyDecidedException(request.getId());
+        }
+        requestRepository.delete(request);
+        log.info("User {} withdrew the request to companion trip {}", userId, tripId);
     }
 
     /** The trip author accepts a request; the requester is notified. Idempotent; a rejected request cannot be accepted. */
@@ -115,7 +150,8 @@ public class CompanionRequestService {
     /** Requests the user has sent, with their status (PENDING / ACCEPTED / REJECTED). */
     @Transactional(readOnly = true)
     public PageResponse<JoinRequestResponseDto> getSent(Pageable pageable, UUID userId) {
-        return toPageResponse(requestRepository.findAllByRequesterId(userId, pageable), pageable);
+        Page<CompanionRequest> page = requestRepository.findAllByRequesterId(userId, pageable);
+        return PageResponse.of(new PageImpl<>(toResponses(page.getContent(), userId), pageable, page.getTotalElements()));
     }
 
     /** Requests for one trip; only its author may read them (they contain contacts). */
@@ -166,16 +202,27 @@ public class CompanionRequestService {
     }
 
     private List<JoinRequestResponseDto> toResponses(List<CompanionRequest> requests) {
+        return toResponses(requests, null);
+    }
+
+    /** With a non-null {@code tripViewerId} each response also carries the whole trip, as seen by that user. */
+    private List<JoinRequestResponseDto> toResponses(List<CompanionRequest> requests, UUID tripViewerId) {
         if (requests.isEmpty()) return List.of();
         List<UUID> userIds = requests.stream().map(CompanionRequest::getRequesterId).distinct().toList();
         Map<UUID, UserBriefDto> users = userLookupPort.findBriefByUserId(userIds).stream()
                 .collect(Collectors.toMap(UserBriefDto::id, Function.identity()));
-        Map<UUID, String> destinations = tripRepository
-                .findAllById(requests.stream().map(CompanionRequest::getTripId).distinct().toList()).stream()
-                .collect(Collectors.toMap(CompanionTrip::getId, CompanionTrip::getDestination));
+        List<CompanionTrip> tripList = tripRepository
+                .findAllById(requests.stream().map(CompanionRequest::getTripId).distinct().toList());
+        Map<UUID, CompanionTrip> trips = tripList.stream()
+                .collect(Collectors.toMap(CompanionTrip::getId, Function.identity()));
+        Map<UUID, TripResponseDto> described = tripViewerId == null ? Map.of()
+                : tripService.describe(tripList, tripViewerId).stream()
+                .collect(Collectors.toMap(TripResponseDto::id, Function.identity()));
 
         return requests.stream().map(r -> new JoinRequestResponseDto(
-                r.getId(), r.getTripId(), destinations.get(r.getTripId()), users.get(r.getRequesterId()),
+                r.getId(), r.getTripId(), trips.get(r.getTripId()).getDestination(),
+                trips.get(r.getTripId()).getStartDate(), trips.get(r.getTripId()).getEndDate(),
+                described.get(r.getTripId()), users.get(r.getRequesterId()),
                 r.getContact(), r.getMessage(), r.isSeen(), r.getStatus(), r.getCreatedAt(), r.getDecidedAt())).toList();
     }
 }

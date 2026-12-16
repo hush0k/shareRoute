@@ -20,6 +20,11 @@ public record NotificationResponseDto(
         UUID refId,
         /** Beginning of the comment text, if any. */
         String preview,
+        /**
+         * Current status (PENDING / ACCEPTED / REJECTED) of the join request, for JOIN_REQUEST / JOIN_ACCEPTED /
+         * JOIN_REJECTED; WITHDRAWN if the requester took the request back; null for other types.
+         */
+        String requestStatus,
         boolean read,
         Instant createdAt
 

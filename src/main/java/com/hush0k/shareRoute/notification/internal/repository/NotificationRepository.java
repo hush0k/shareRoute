@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +21,15 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     Page<Notification> findAllByRecipientId(UUID recipientId, Pageable pageable);
 
     Page<Notification> findAllByRecipientIdAndReadFalse(UUID recipientId, Pageable pageable);
+
+    Page<Notification> findAllByRecipientIdAndTypeIn(UUID recipientId, Collection<Type> types, Pageable pageable);
+
+    Page<Notification> findAllByRecipientIdAndTypeInAndReadFalse(UUID recipientId, Collection<Type> types, Pageable pageable);
+
+    /** Rows of {type, total, unread}. */
+    @Query("select n.type, count(n), sum(case when n.read = false then 1 else 0 end) from Notification n " +
+            "where n.recipientId = :recipientId group by n.type")
+    List<Object[]> countsByType(@Param("recipientId") UUID recipientId);
 
     long countByRecipientIdAndReadFalse(UUID recipientId);
 

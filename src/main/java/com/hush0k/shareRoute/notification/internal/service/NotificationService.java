@@ -4,7 +4,10 @@ import com.hush0k.shareRoute.common.event.UserNotificationEvent;
 import com.hush0k.shareRoute.common.event.UserNotificationEvent.Type;
 import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.notification.internal.domain.Notification;
+import com.hush0k.shareRoute.companion.CompanionLookupPort;
+import com.hush0k.shareRoute.notification.internal.dto.NotificationCountsDto;
 import com.hush0k.shareRoute.notification.internal.dto.NotificationResponseDto;
+import com.hush0k.shareRoute.notification.internal.enums.NotificationGroup;
 import com.hush0k.shareRoute.notification.internal.exception.NotificationNotFoundException;
 import com.hush0k.shareRoute.notification.internal.websocket.NotificationWebSocketHandler;
 import com.hush0k.shareRoute.notification.internal.repository.NotificationRepository;
@@ -21,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,9 +37,12 @@ import java.util.stream.Collectors;
 @Slf4j
 public class NotificationService {
 
+    private static final java.util.Set<Type> COMPANION_TYPES = NotificationGroup.COMPANIONS.types();
+
     private final NotificationRepository notificationRepository;
     private final UserLookupPort userLookupPort;
     private final NotificationWebSocketHandler streamService;
+    private final CompanionLookupPort companionLookupPort;
 
     /**
      * Runs after the originating transaction committed, in its own transaction: a notification problem can never
@@ -75,10 +83,39 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public PageResponse<NotificationResponseDto> getNotifications(UUID userId, boolean unreadOnly, Pageable pageable) {
-        Page<Notification> page = unreadOnly
-                ? notificationRepository.findAllByRecipientIdAndReadFalse(userId, pageable)
-                : notificationRepository.findAllByRecipientId(userId, pageable);
+        return getNotifications(userId, unreadOnly, null, pageable);
+    }
+
+    /** {@code types} null or empty means every type. */
+    @Transactional(readOnly = true)
+    public PageResponse<NotificationResponseDto> getNotifications(UUID userId, boolean unreadOnly,
+                                                                  Collection<Type> types, Pageable pageable) {
+        boolean all = types == null || types.isEmpty();
+        Page<Notification> page = all
+                ? (unreadOnly ? notificationRepository.findAllByRecipientIdAndReadFalse(userId, pageable)
+                              : notificationRepository.findAllByRecipientId(userId, pageable))
+                : (unreadOnly ? notificationRepository.findAllByRecipientIdAndTypeInAndReadFalse(userId, types, pageable)
+                              : notificationRepository.findAllByRecipientIdAndTypeIn(userId, types, pageable));
         return PageResponse.of(new PageImpl<>(toResponses(page.getContent()), pageable, page.getTotalElements()));
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationCountsDto counts(UUID userId) {
+        Map<NotificationGroup, long[]> sums = new EnumMap<>(NotificationGroup.class);
+        for (NotificationGroup g : NotificationGroup.values()) sums.put(g, new long[2]);
+        for (Object[] row : notificationRepository.countsByType(userId)) {
+            long[] sum = sums.get(NotificationGroup.of((Type) row[0]));
+            sum[0] += (Long) row[1];
+            sum[1] += ((Number) row[2]).longValue();
+        }
+        Map<NotificationGroup, NotificationCountsDto.GroupCount> groups = new EnumMap<>(NotificationGroup.class);
+        long total = 0, unread = 0;
+        for (var e : sums.entrySet()) {
+            groups.put(e.getKey(), new NotificationCountsDto.GroupCount(e.getValue()[0], e.getValue()[1]));
+            total += e.getValue()[0];
+            unread += e.getValue()[1];
+        }
+        return new NotificationCountsDto(total, unread, groups);
     }
 
     @Transactional(readOnly = true)
@@ -106,8 +143,17 @@ public class NotificationService {
                 .distinct().toList();
         Map<UUID, UserBriefDto> actors = actorIds.isEmpty() ? Map.of() : userLookupPort.findBriefByUserId(actorIds)
                 .stream().collect(Collectors.toMap(UserBriefDto::id, Function.identity()));
+        List<UUID> requestIds = items.stream().filter(n -> COMPANION_TYPES.contains(n.getType()))
+                .map(Notification::getRefId).filter(java.util.Objects::nonNull).distinct().toList();
+        Map<UUID, String> requestStatuses = companionLookupPort.requestStatuses(requestIds);
         return items.stream().map(n -> new NotificationResponseDto(n.getId(), n.getType(),
                 n.getActorId() == null ? null : actors.get(n.getActorId()),
-                n.getTargetType(), n.getTargetId(), n.getRefId(), n.getPreview(), n.isRead(), n.getCreatedAt())).toList();
+                n.getTargetType(), n.getTargetId(), n.getRefId(), n.getPreview(),
+                requestStatusOf(n, requestStatuses), n.isRead(), n.getCreatedAt())).toList();
+    }
+
+    private static String requestStatusOf(Notification n, Map<UUID, String> statuses) {
+        if (!COMPANION_TYPES.contains(n.getType()) || n.getRefId() == null) return null;
+        return statuses.getOrDefault(n.getRefId(), "WITHDRAWN");
     }
 }

@@ -11,6 +11,10 @@ import com.hush0k.shareRoute.comment.internal.exception.CommentPostNotFoundExcep
 import com.hush0k.shareRoute.comment.internal.exception.CommentRouteNotFoundException;
 import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentException;
 import com.hush0k.shareRoute.companion.internal.exception.DuplicateJoinRequestException;
+import com.hush0k.shareRoute.companion.internal.exception.JoinNotAllowedException;
+import com.hush0k.shareRoute.companion.internal.exception.InvalidPeopleCountException;
+import com.hush0k.shareRoute.companion.internal.exception.TripRouteNotFoundException;
+import com.hush0k.shareRoute.companion.internal.exception.TripTransportRequiredException;
 import com.hush0k.shareRoute.companion.internal.exception.InvalidTripDatesException;
 import com.hush0k.shareRoute.companion.internal.exception.JoinRequestNotFoundException;
 import com.hush0k.shareRoute.companion.internal.exception.OwnTripRequestException;
@@ -726,6 +730,34 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleRequestAlreadyDecided(RequestAlreadyDecidedException ex, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(
                 HttpStatus.CONFLICT.value(), "COMPANION_REQUEST_ALREADY_DECIDED", resolve(ex),
+                Instant.now(), request.getRequestURI(), List.of()));
+    }
+
+    @ExceptionHandler(JoinNotAllowedException.class)
+    public ResponseEntity<ErrorResponse> handleJoinNotAllowed(JoinNotAllowedException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(), "COMPANION_JOIN_NOT_ALLOWED", resolve(ex),
+                Instant.now(), request.getRequestURI(), List.of()));
+    }
+
+    @ExceptionHandler(InvalidPeopleCountException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPeopleCount(InvalidPeopleCountException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(), "INVALID_TRIP_PEOPLE_COUNT", resolve(ex),
+                Instant.now(), request.getRequestURI(), List.of()));
+    }
+
+    @ExceptionHandler(TripRouteNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleTripRouteNotFound(TripRouteNotFoundException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(), "COMPANION_ROUTE_NOT_FOUND", resolve(ex),
+                Instant.now(), request.getRequestURI(), List.of()));
+    }
+
+    @ExceptionHandler(TripTransportRequiredException.class)
+    public ResponseEntity<ErrorResponse> handleTripTransportRequired(TripTransportRequiredException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(), "TRIP_TRANSPORT_REQUIRED", resolve(ex),
                 Instant.now(), request.getRequestURI(), List.of()));
     }
 
