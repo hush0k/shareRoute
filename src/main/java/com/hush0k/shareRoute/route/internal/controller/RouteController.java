@@ -6,7 +6,12 @@ import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.route.internal.dto.request.RouteCreateDto;
 import com.hush0k.shareRoute.route.internal.dto.request.RouteUpdateDto;
 import com.hush0k.shareRoute.route.internal.dto.response.RouteResponseDto;
+import com.hush0k.shareRoute.auth.AuthenticatedUser;
+import com.hush0k.shareRoute.route.internal.dto.request.RouteRatingRequestDto;
+import com.hush0k.shareRoute.route.internal.dto.response.RouteRatingDto;
+import com.hush0k.shareRoute.route.internal.service.RouteRatingService;
 import com.hush0k.shareRoute.route.internal.service.RouteService;
+import org.springframework.security.core.context.SecurityContextHolder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -28,6 +33,7 @@ import java.util.UUID;
 public class RouteController {
 
     private final RouteService routeService;
+    private final RouteRatingService routeRatingService;
 
     @PostMapping
     @Operation(summary = "Create a route")
@@ -43,13 +49,13 @@ public class RouteController {
     @ApiResponse(responseCode = "404", description = "Route not found",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<RouteResponseDto> getRoute(@PathVariable UUID routeId) {
-        return ResponseEntity.ok(routeService.getRoute(routeId));
+        return ResponseEntity.ok(routeService.getRoute(routeId, viewerId()));
     }
 
     @GetMapping
     @Operation(summary = "Get all routes")
     public ResponseEntity<PageResponse<RouteResponseDto>> getRoutes(Pageable pageable) {
-        return ResponseEntity.ok(routeService.getRoutes(pageable));
+        return ResponseEntity.ok(routeService.getRoutes(pageable, viewerId()));
     }
 
     @GetMapping("/my")
@@ -58,7 +64,7 @@ public class RouteController {
             Pageable pageable,
             @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
-        return ResponseEntity.ok(routeService.getRoutesByUser(userId, pageable));
+        return ResponseEntity.ok(routeService.getRoutesByUser(userId, pageable, userId));
     }
 
     @GetMapping("/user/{userId}")
@@ -69,7 +75,7 @@ public class RouteController {
             @PathVariable UUID userId,
             Pageable pageable
     ) {
-        return ResponseEntity.ok(routeService.getRoutesByUser(userId, pageable));
+        return ResponseEntity.ok(routeService.getRoutesByUser(userId, pageable, viewerId()));
     }
 
     @PatchMapping("/{routeId}")
@@ -99,5 +105,44 @@ public class RouteController {
     ) {
         routeService.deleteRoute(routeId, userId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{routeId}/rating")
+    @Operation(summary = "Rate a route 1-5", description = "Sets or changes your rating; one rating per user")
+    @ApiResponse(responseCode = "404", description = "Route not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "403", description = "You cannot rate your own route",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<RouteRatingDto> rateRoute(
+            @PathVariable UUID routeId,
+            @Valid @RequestBody RouteRatingRequestDto dto,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(routeRatingService.rate(routeId, dto.rating(), userId));
+    }
+
+    @DeleteMapping("/{routeId}/rating")
+    @Operation(summary = "Remove your rating of a route", description = "Idempotent: succeeds even if you had not rated it")
+    @ApiResponse(responseCode = "404", description = "Route not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<RouteRatingDto> removeRating(
+            @PathVariable UUID routeId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(routeRatingService.removeRating(routeId, userId));
+    }
+
+    @GetMapping("/{routeId}/rating")
+    @Operation(summary = "Get the rating of a route", description = "Average, number of votes and (if signed in) your own rating")
+    @ApiResponse(responseCode = "404", description = "Route not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<RouteRatingDto> getRating(@PathVariable UUID routeId) {
+        return ResponseEntity.ok(routeRatingService.getRating(routeId, viewerId()));
+    }
+
+    /** Viewer id for public endpoints: null when the caller is anonymous. */
+    private static UUID viewerId() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getPrincipal() instanceof AuthenticatedUser u ? u.userId() : null;
     }
 }

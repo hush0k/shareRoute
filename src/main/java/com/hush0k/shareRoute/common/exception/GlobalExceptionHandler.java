@@ -28,6 +28,7 @@ import com.hush0k.shareRoute.route.internal.exception.InvalidRouteDatesException
 import com.hush0k.shareRoute.route.internal.exception.RouteAccessDeniedException;
 import com.hush0k.shareRoute.route.internal.exception.RouteMediaNotFoundException;
 import com.hush0k.shareRoute.route.internal.exception.RouteNotFoundException;
+import com.hush0k.shareRoute.route.internal.exception.RouteSelfRatingException;
 import com.hush0k.shareRoute.route.internal.exception.RoutePointNotFoundException;
 import com.hush0k.shareRoute.user.internal.exception.*;
 import jakarta.servlet.http.HttpServletRequest;
@@ -478,6 +479,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(
                 HttpStatus.FORBIDDEN.value(),
                 "ROUTE_ACCESS_DENIED",
+                resolve(ex),
+                Instant.now(),
+                request.getRequestURI(),
+                List.of()
+        ));
+    }
+
+    @ExceptionHandler(RouteSelfRatingException.class)
+    public ResponseEntity<ErrorResponse> handleRouteSelfRating(RouteSelfRatingException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(
+                HttpStatus.FORBIDDEN.value(),
+                "ROUTE_SELF_RATING",
                 resolve(ex),
                 Instant.now(),
                 request.getRequestURI(),

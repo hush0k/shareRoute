@@ -24,6 +24,9 @@ public record RouteResponseDto(
         BigDecimal distanceKilometers,
         List<CoordinateDto> path,
         String description,
+        double ratingAverage,
+        long ratingsCount,
+        Integer myRating,
         Instant createdAt,
         Instant updatedAt
 

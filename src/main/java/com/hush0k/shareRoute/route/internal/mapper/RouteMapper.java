@@ -23,7 +23,8 @@ public interface RouteMapper {
 
     @Mapping(target = "id", source = "route.id")
     @Mapping(target = "user", source = "user")
-    RouteResponseDto toRouteResponseDto(Route route, UserBriefDto user);
+    RouteResponseDto toRouteResponseDto(Route route, UserBriefDto user,
+                                        double ratingAverage, long ratingsCount, Integer myRating);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)

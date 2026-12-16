@@ -7,6 +7,7 @@ import com.hush0k.shareRoute.route.internal.domain.Route;
 import com.hush0k.shareRoute.route.internal.domain.RouteMedia;
 import com.hush0k.shareRoute.route.internal.dto.request.RouteCreateDto;
 import com.hush0k.shareRoute.route.internal.dto.request.RouteUpdateDto;
+import com.hush0k.shareRoute.route.internal.dto.response.RouteRatingDto;
 import com.hush0k.shareRoute.route.internal.dto.response.RouteResponseDto;
 import com.hush0k.shareRoute.route.internal.exception.InvalidRouteDatesException;
 import com.hush0k.shareRoute.route.internal.mapper.RouteMapper;
@@ -39,6 +40,7 @@ public class RouteService {
     private final GeographyLookupPort geographyLookupPort;
     private final RouteMediaRepository routeMediaRepository;
     private final ImageStorage imageStorage;
+    private final RouteRatingService routeRatingService;
 
     public RouteResponseDto createRoute(RouteCreateDto dto, UUID userId) {
         validateDates(dto.startedAt(), dto.endedAt());
@@ -46,7 +48,7 @@ public class RouteService {
 
         Route route = routeMapper.toRoute(dto, userId);
         route.setCountryId(geographyLookupPort.resolveCountryId(dto.countryId(), dto.cityId()));
-        return routeMapper.toRouteResponseDto(routeRepository.save(route), author);
+        return routeMapper.toRouteResponseDto(routeRepository.save(route), author, 0.0, 0, null);
     }
 
     public RouteResponseDto updateRoute(UUID routeId, RouteUpdateDto dto, UUID userId) {
@@ -68,7 +70,7 @@ public class RouteService {
             route.setCountryId(resolvedCountryId);
         }
         validateDates(route.getStartedAt(), route.getEndedAt());
-        return routeMapper.toRouteResponseDto(routeRepository.save(route), author);
+        return toResponse(routeRepository.save(route), author, userId);
     }
 
     public void deleteRoute(UUID routeId, UUID userId) {
@@ -81,27 +83,37 @@ public class RouteService {
     }
 
     @Transactional(readOnly = true)
-    public RouteResponseDto getRoute(UUID routeId) {
+    public RouteResponseDto getRoute(UUID routeId, UUID viewerId) {
         Route route = routeAccessService.getRoute(routeId);
-        return routeMapper.toRouteResponseDto(route, userLookupPort.getUserById(route.getUserId()));
+        return toResponse(route, userLookupPort.getUserById(route.getUserId()), viewerId);
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<RouteResponseDto> getRoutes(Pageable pageable) {
-        return toPageResponse(routeRepository.findAll(pageable));
+    public PageResponse<RouteResponseDto> getRoutes(Pageable pageable, UUID viewerId) {
+        return toPageResponse(routeRepository.findAll(pageable), viewerId);
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<RouteResponseDto> getRoutesByUser(UUID userId, Pageable pageable) {
+    public PageResponse<RouteResponseDto> getRoutesByUser(UUID userId, Pageable pageable, UUID viewerId) {
         userLookupPort.getUserById(userId);
-        return toPageResponse(routeRepository.findByUserId(userId, pageable));
+        return toPageResponse(routeRepository.findByUserId(userId, pageable), viewerId);
     }
 
-    private PageResponse<RouteResponseDto> toPageResponse(Page<Route> routes) {
+    private RouteResponseDto toResponse(Route route, UserBriefDto author, UUID viewerId) {
+        RouteRatingDto rating = routeRatingService.getRating(route.getId(), viewerId);
+        return routeMapper.toRouteResponseDto(route, author, rating.average(), rating.ratingsCount(), rating.myRating());
+    }
+
+    private PageResponse<RouteResponseDto> toPageResponse(Page<Route> routes, UUID viewerId) {
         List<UUID> authorIds = routes.stream().map(Route::getUserId).distinct().toList();
         Map<UUID, UserBriefDto> authors = userLookupPort.findBriefByUserId(authorIds).stream()
                 .collect(Collectors.toMap(UserBriefDto::id, Function.identity()));
-        return PageResponse.of(routes.map(r -> routeMapper.toRouteResponseDto(r, authors.get(r.getUserId()))));
+        Map<UUID, RouteRatingDto> ratings = routeRatingService.ratingsFor(routes.stream().map(Route::getId).toList(), viewerId);
+        return PageResponse.of(routes.map(r -> {
+            RouteRatingDto rating = ratings.get(r.getId());
+            return routeMapper.toRouteResponseDto(r, authors.get(r.getUserId()),
+                    rating.average(), rating.ratingsCount(), rating.myRating());
+        }));
     }
 
     private void validateDates(LocalDate startedAt, LocalDate endedAt) {
