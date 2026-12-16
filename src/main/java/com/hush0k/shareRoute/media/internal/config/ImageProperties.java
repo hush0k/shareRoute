@@ -8,6 +8,8 @@ public record ImageProperties(
         double thumbQuality,
         int fullMaxSize,
         double fullQuality,
-        long maxPixels
+        long maxPixels,
+        boolean nativeFormatsEnabled,
+        int maxConcurrent
 ) {
 }

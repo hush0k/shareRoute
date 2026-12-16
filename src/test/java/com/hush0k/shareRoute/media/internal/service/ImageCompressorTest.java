@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ImageCompressorTest {
 
     private final ImageCompressor compressor =
-            new ImageCompressor(new ImageProperties(400, 0.75, 1920, 0.82, 100_000_000L));
+            new ImageCompressor(new ImageProperties(400, 0.75, 1920, 0.82, 25_000_000L, true, 2));
 
     private byte[] png(int w, int h) throws Exception {
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
@@ -57,5 +57,19 @@ class ImageCompressorTest {
     @Test
     void rejectsNonImage() {
         assertThrows(InvalidImageException.class, () -> compressor.compress("hello".getBytes(), ImageFolder.POSTS));
+    }
+
+    @Test
+    void rejectsTooManyPixels() throws Exception {
+        var small = new ImageCompressor(new ImageProperties(400, 0.75, 1920, 0.82, 10_000L, true, 2));
+        assertThrows(InvalidImageException.class, () -> small.compress(png(200, 200), ImageFolder.POSTS));
+    }
+
+    @Test
+    void nativeFormatsCanBeDisabled() {
+        var off = new ImageCompressor(new ImageProperties(400, 0.75, 1920, 0.82, 25_000_000L, false, 2));
+        byte[] heic = {0, 0, 0, 24, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c', 0, 0, 0, 0};
+        var ex = assertThrows(InvalidImageException.class, () -> off.compress(heic, ImageFolder.POSTS));
+        assertTrue(String.valueOf(ex.getArgs()[0]).contains("temporarily"));
     }
 }
