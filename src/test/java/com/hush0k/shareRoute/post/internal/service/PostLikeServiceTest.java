@@ -1,5 +1,11 @@
 package com.hush0k.shareRoute.post.internal.service;
 
+import com.hush0k.shareRoute.gamefication.ExpEvent;
+import com.hush0k.shareRoute.gamefication.ExpReward;
+import com.hush0k.shareRoute.post.internal.domain.Post;
+import org.springframework.context.ApplicationEventPublisher;
+import java.util.Optional;
+import static org.mockito.ArgumentMatchers.any;
 import com.hush0k.shareRoute.post.internal.dto.response.PostLikeStateDto;
 import com.hush0k.shareRoute.post.internal.exception.PostNotFoundException;
 import com.hush0k.shareRoute.post.internal.repository.PostLikeRepository;
@@ -29,37 +35,76 @@ class PostLikeServiceTest {
     @Mock PostLikeRepository postLikeRepository;
     @Mock PostRepository postRepository;
     @Mock UserLookupPort userLookupPort;
+    @Mock ApplicationEventPublisher eventPublisher;
 
     @InjectMocks PostLikeService service;
 
     private final UUID postId = UUID.randomUUID();
     private final UUID userId = UUID.randomUUID();
 
+    private final UUID authorId = UUID.randomUUID();
+
+    private Post post() {
+        return Post.builder().id(postId).userId(authorId).build();
+    }
+
     @Test
-    void likeInsertsAndReturnsFreshCount() {
-        when(postRepository.existsById(postId)).thenReturn(true);
+    void likeInsertsAwardsAuthorAndReturnsFreshCount() {
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post()));
+        when(postLikeRepository.insertIfAbsent(postId, userId)).thenReturn(1);
         when(postLikeRepository.countByPostId(postId)).thenReturn(5L);
 
         PostLikeStateDto state = service.like(postId, userId);
 
-        verify(postLikeRepository).insertIfAbsent(postId, userId);
+        verify(eventPublisher).publishEvent(ExpEvent.award(authorId, ExpReward.LIKE_RECEIVED));
         assertThat(state).isEqualTo(new PostLikeStateDto(postId, true, 5));
     }
 
     @Test
-    void unlikeDeletesAndReturnsFreshCount() {
-        when(postRepository.existsById(postId)).thenReturn(true);
+    void repeatedLikeDoesNotAwardAgain() {
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post()));
+        when(postLikeRepository.insertIfAbsent(postId, userId)).thenReturn(0);
+
+        service.like(postId, userId);
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void likingOwnPostGivesNoExp() {
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post()));
+        when(postLikeRepository.insertIfAbsent(postId, authorId)).thenReturn(1);
+
+        service.like(postId, authorId);
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void unlikeRevokesExpAndReturnsFreshCount() {
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post()));
+        when(postLikeRepository.deleteByPostIdAndUserId(postId, userId)).thenReturn(1);
         when(postLikeRepository.countByPostId(postId)).thenReturn(4L);
 
         PostLikeStateDto state = service.unlike(postId, userId);
 
-        verify(postLikeRepository).deleteByPostIdAndUserId(postId, userId);
+        verify(eventPublisher).publishEvent(ExpEvent.revoke(authorId, ExpReward.LIKE_RECEIVED));
         assertThat(state).isEqualTo(new PostLikeStateDto(postId, false, 4));
     }
 
     @Test
+    void unlikeWithoutLikeRevokesNothing() {
+        when(postRepository.findById(postId)).thenReturn(Optional.of(post()));
+        when(postLikeRepository.deleteByPostIdAndUserId(postId, userId)).thenReturn(0);
+
+        service.unlike(postId, userId);
+
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
     void likingMissingPostFails() {
-        when(postRepository.existsById(postId)).thenReturn(false);
+        when(postRepository.findById(postId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.like(postId, userId)).isInstanceOf(PostNotFoundException.class);
         verify(postLikeRepository, never()).insertIfAbsent(postId, userId);

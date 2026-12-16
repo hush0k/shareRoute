@@ -11,6 +11,9 @@ import com.hush0k.shareRoute.comment.internal.exception.InvalidCommentParentExce
 import com.hush0k.shareRoute.comment.internal.repository.CommentRepository;
 import com.hush0k.shareRoute.post.PostLookupPort;
 import com.hush0k.shareRoute.user.UserLookupPort;
+import com.hush0k.shareRoute.gamefication.ExpEvent;
+import com.hush0k.shareRoute.gamefication.ExpReward;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -35,6 +38,7 @@ class CommentServiceTest {
     @Mock CommentRepository commentRepository;
     @Mock PostLookupPort postLookupPort;
     @Mock UserLookupPort userLookupPort;
+    @Mock ApplicationEventPublisher eventPublisher;
 
     @InjectMocks CommentService service;
 
@@ -56,6 +60,7 @@ class CommentServiceTest {
 
         assertThat(dto.content()).isEqualTo("hi");
         assertThat(dto.parentId()).isNull();
+        verify(eventPublisher).publishEvent(ExpEvent.award(userId, ExpReward.COMMENT_CREATED));
     }
 
     @Test
@@ -120,6 +125,7 @@ class CommentServiceTest {
         service.delete(c.getId(), postAuthorId);
 
         verify(commentRepository).delete(c);
+        verify(eventPublisher).publishEvent(ExpEvent.revoke(userId, ExpReward.COMMENT_CREATED));
     }
 
     @Test

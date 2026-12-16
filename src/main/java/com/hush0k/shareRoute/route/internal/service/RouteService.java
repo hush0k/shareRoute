@@ -15,6 +15,9 @@ import com.hush0k.shareRoute.route.internal.repository.RouteMediaRepository;
 import com.hush0k.shareRoute.route.internal.repository.RouteRepository;
 import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.user.UserLookupPort;
+import com.hush0k.shareRoute.gamefication.ExpEvent;
+import com.hush0k.shareRoute.gamefication.ExpReward;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -41,6 +44,7 @@ public class RouteService {
     private final RouteMediaRepository routeMediaRepository;
     private final ImageStorage imageStorage;
     private final RouteRatingService routeRatingService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public RouteResponseDto createRoute(RouteCreateDto dto, UUID userId) {
         validateDates(dto.startedAt(), dto.endedAt());
@@ -48,7 +52,9 @@ public class RouteService {
 
         Route route = routeMapper.toRoute(dto, userId);
         route.setCountryId(geographyLookupPort.resolveCountryId(dto.countryId(), dto.cityId()));
-        return routeMapper.toRouteResponseDto(routeRepository.save(route), author, 0.0, 0, null);
+        Route saved = routeRepository.save(route);
+        eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.ROUTE_CREATED));
+        return routeMapper.toRouteResponseDto(saved, author, 0.0, 0, null);
     }
 
     public RouteResponseDto updateRoute(UUID routeId, RouteUpdateDto dto, UUID userId) {
@@ -79,6 +85,7 @@ public class RouteService {
                 .map(RouteMedia::getFullUrl)
                 .toList();
         routeRepository.delete(route);
+        eventPublisher.publishEvent(ExpEvent.revoke(userId, ExpReward.ROUTE_CREATED));
         imageStorage.deleteAfterCommit(urls);
     }
 

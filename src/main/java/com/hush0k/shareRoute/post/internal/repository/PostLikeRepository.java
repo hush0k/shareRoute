@@ -30,11 +30,11 @@ public interface PostLikeRepository extends JpaRepository<PostLike, UUID> {
             values (gen_random_uuid(), :postId, :userId, now())
             on conflict (post_id, user_id) do nothing
             """, nativeQuery = true)
-    void insertIfAbsent(@Param("postId") UUID postId, @Param("userId") UUID userId);
+    int insertIfAbsent(@Param("postId") UUID postId, @Param("userId") UUID userId);
 
     @Modifying
     @Query("delete from PostLike l where l.postId = :postId and l.userId = :userId")
-    void deleteByPostIdAndUserId(@Param("postId") UUID postId, @Param("userId") UUID userId);
+    int deleteByPostIdAndUserId(@Param("postId") UUID postId, @Param("userId") UUID userId);
 
     @Query("select l.postId as postId, count(l) as likes from PostLike l " +
             "where l.postId in :postIds group by l.postId")

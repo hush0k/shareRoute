@@ -8,6 +8,10 @@ import com.hush0k.shareRoute.post.internal.repository.PostLikeRepository;
 import com.hush0k.shareRoute.post.internal.repository.PostRepository;
 import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.user.UserLookupPort;
+import com.hush0k.shareRoute.gamefication.ExpEvent;
+import com.hush0k.shareRoute.gamefication.ExpReward;
+import org.springframework.context.ApplicationEventPublisher;
+import com.hush0k.shareRoute.post.internal.domain.Post;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -32,18 +36,23 @@ public class PostLikeService {
     private final PostLikeRepository postLikeRepository;
     private final PostRepository postRepository;
     private final UserLookupPort userLookupPort;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** Idempotent: liking an already liked post changes nothing. */
     public PostLikeStateDto like(UUID postId, UUID userId) {
-        requirePost(postId);
-        postLikeRepository.insertIfAbsent(postId, userId);
+        Post post = requirePost(postId);
+        if (postLikeRepository.insertIfAbsent(postId, userId) > 0 && !post.getUserId().equals(userId)) {
+            eventPublisher.publishEvent(ExpEvent.award(post.getUserId(), ExpReward.LIKE_RECEIVED));
+        }
         return new PostLikeStateDto(postId, true, postLikeRepository.countByPostId(postId));
     }
 
     /** Idempotent: removing a missing like is not an error. */
     public PostLikeStateDto unlike(UUID postId, UUID userId) {
-        requirePost(postId);
-        postLikeRepository.deleteByPostIdAndUserId(postId, userId);
+        Post post = requirePost(postId);
+        if (postLikeRepository.deleteByPostIdAndUserId(postId, userId) > 0 && !post.getUserId().equals(userId)) {
+            eventPublisher.publishEvent(ExpEvent.revoke(post.getUserId(), ExpReward.LIKE_RECEIVED));
+        }
         return new PostLikeStateDto(postId, false, postLikeRepository.countByPostId(postId));
     }
 
@@ -91,10 +100,10 @@ public class PostLikeService {
         return postLikeRepository.findLikedPostIds(viewerId, postIds);
     }
 
-    private void requirePost(UUID postId) {
-        if (!postRepository.existsById(postId)) {
+    private Post requirePost(UUID postId) {
+        return postRepository.findById(postId).orElseThrow(() -> {
             log.warn("Post with id {} not found", postId);
-            throw new PostNotFoundException(postId);
-        }
+            return new PostNotFoundException(postId);
+        });
     }
 }

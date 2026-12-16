@@ -13,6 +13,9 @@ import com.hush0k.shareRoute.common.global_dto.PageResponse;
 import com.hush0k.shareRoute.post.PostLookupPort;
 import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.user.UserLookupPort;
+import com.hush0k.shareRoute.gamefication.ExpEvent;
+import com.hush0k.shareRoute.gamefication.ExpReward;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -37,6 +40,7 @@ public class CommentService {
     private final CommentRepository commentRepository;
     private final PostLookupPort postLookupPort;
     private final UserLookupPort userLookupPort;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Replies are one level deep: replying to a reply attaches the new comment to the
@@ -62,6 +66,7 @@ public class CommentService {
                 .parentId(rootId)
                 .content(dto.content().strip())
                 .build());
+        eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.COMMENT_CREATED));
         return toResponses(List.of(saved)).get(0);
     }
 
@@ -86,6 +91,7 @@ public class CommentService {
             throw new CommentAccessDeniedException(commentId);
         }
         commentRepository.delete(comment);
+        eventPublisher.publishEvent(ExpEvent.revoke(comment.getUserId(), ExpReward.COMMENT_CREATED));
     }
 
     @Transactional(readOnly = true)
