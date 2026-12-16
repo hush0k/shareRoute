@@ -17,6 +17,7 @@ import com.hush0k.shareRoute.auth.internal.repository.LoginAttemptRepository;
 import com.hush0k.shareRoute.auth.internal.repository.RefreshRepository;
 import com.hush0k.shareRoute.geography.GeographyLookupPort;
 import com.hush0k.shareRoute.user.UserLookupPort;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -52,6 +53,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final LoginAttemptService loginAttemptService;
     private final TokenBlacklistService blacklistService;
+    private final MeterRegistry meterRegistry;
 
     public void register(RegisterDataDto dto, String languageCode) {
         if (userService.isEmailExists(dto.email())) {
@@ -83,6 +85,11 @@ public class AuthService {
                 countryId,
                 dto.cityId()
         ));
+        count("registered");
+    }
+
+    private void count(String event) {
+        meterRegistry.counter("joltap.auth", "event", event).increment();
     }
 
     private static String blankToNull(String value) {
@@ -93,6 +100,7 @@ public class AuthService {
 
         if (loginAttemptService.isBlocked(dto.username())) {
             log.info("User has been blocked.");
+            count("login_blocked");
             throw new TooManyLoginAttemptsException();
         }
 
@@ -103,12 +111,14 @@ public class AuthService {
         } catch (UsernameNotFoundException e) {
             loginAttemptService.registerFailure(dto.username());
             logAttempt(null, ipAddress, false);
+            count("login_failed");
             throw new InvalidCredentialsExceptions();
         }
 
         if (!passwordEncoder.matches(dto.password(), userDetails.getPassword())) {
             loginAttemptService.registerFailure(dto.username());
             logAttempt(userDetails.getUserId(),  ipAddress, false);
+            count("login_failed");
             throw new InvalidCredentialsExceptions();
         }
 
@@ -128,6 +138,7 @@ public class AuthService {
 
         loginAttemptService.registerSuccess(dto.username());
         logAttempt(userDetails.getUserId(), ipAddress, true);
+        count("login_success");
 
         return new TokenResponseDto(accessToken, refreshToken);
 
@@ -176,6 +187,7 @@ public class AuthService {
         });
 
         blacklistService.blacklist(accessToken);
+        count("logout");
     }
 
     private String hashToken(String token) {
