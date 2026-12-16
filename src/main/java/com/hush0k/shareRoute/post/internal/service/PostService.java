@@ -47,6 +47,7 @@ public class PostService {
     private final UserLookupPort userLookupPort;
     private final ImageStorage imageStorage;
     private final PostLikeService postLikeService;
+    private final PostSaveService postSaveService;
     private final ApplicationEventPublisher eventPublisher;
 
     private static final int MAX_IMAGES_PER_POST = 10;
@@ -63,7 +64,7 @@ public class PostService {
         UserBriefDto author = userLookupPort.getUserById(userId);
         Post saved = postRepository.save(postMapper.toPost(postCreateDto, userId));
         eventPublisher.publishEvent(ExpEvent.award(userId, ExpReward.POST_CREATED));
-        return postMapper.toPostResponseDto(saved, author, 0, false);
+        return postMapper.toPostResponseDto(saved, author, 0, false, false);
     }
 
 
@@ -124,14 +125,16 @@ public class PostService {
         List<UUID> postIds = posts.stream().map(Post::getId).toList();
         Map<UUID, Long> likeCounts = postLikeService.countLikes(postIds);
         Set<UUID> liked = postLikeService.likedAmong(postIds, viewerId);
+        Set<UUID> saved = postSaveService.savedAmong(postIds, viewerId);
         return PageResponse.of(posts.map(post -> postMapper.toPostResponseDto(
                 post, authors.get(post.getUserId()), likeCounts.getOrDefault(post.getId(), 0L),
-                liked.contains(post.getId()))));
+                liked.contains(post.getId()), saved.contains(post.getId()))));
     }
 
     private PostResponseDto toResponse(Post post, UserBriefDto author, UUID viewerId) {
         return postMapper.toPostResponseDto(post, author,
-                postLikeService.countLikes(post.getId()), postLikeService.isLikedBy(post.getId(), viewerId));
+                postLikeService.countLikes(post.getId()), postLikeService.isLikedBy(post.getId(), viewerId),
+                postSaveService.isSavedBy(post.getId(), viewerId));
     }
 
     private void checkOwner(Post post, UUID userId) {

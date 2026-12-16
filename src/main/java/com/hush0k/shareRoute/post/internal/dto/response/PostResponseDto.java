@@ -21,6 +21,8 @@ public record PostResponseDto(
         /** Comments on the post, replies included. */
         long commentsCount,
         boolean likedByMe,
+        /** Whether the caller has saved (bookmarked) this post. */
+        boolean savedByMe,
         int exp,
         Instant createdAt,
         Instant updatedAt

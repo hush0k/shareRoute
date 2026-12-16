@@ -8,6 +8,8 @@ import com.hush0k.shareRoute.post.internal.dto.request.PostUpdateDto;
 import com.hush0k.shareRoute.post.internal.dto.response.PostResponseDto;
 import com.hush0k.shareRoute.post.internal.dto.response.PostLikeStateDto;
 import com.hush0k.shareRoute.post.internal.service.PostLikeService;
+import com.hush0k.shareRoute.post.internal.service.PostSaveService;
+import com.hush0k.shareRoute.post.internal.dto.response.PostSaveStateDto;
 import com.hush0k.shareRoute.post.internal.service.PostService;
 import com.hush0k.shareRoute.auth.AuthenticatedUser;
 import com.hush0k.shareRoute.user.UserBriefDto;
@@ -48,6 +50,7 @@ public class PostController {
 
     private final PostService postService;
     private final PostLikeService postLikeService;
+    private final PostSaveService postSaveService;
 
     @PostMapping
     @Operation(summary = "Create a post model")
@@ -150,6 +153,28 @@ public class PostController {
             @Parameter(hidden = true) @CurrentUser UUID userId
     ) {
         return ResponseEntity.ok(postLikeService.unlike(postId, userId));
+    }
+
+    @PutMapping("/{postId}/save")
+    @Operation(summary = "Save (bookmark) a post", description = "Idempotent: saving an already saved post changes nothing")
+    @ApiResponse(responseCode = "404", description = "Post not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PostSaveStateDto> savePost(
+            @PathVariable UUID postId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postSaveService.save(postId, userId));
+    }
+
+    @DeleteMapping("/{postId}/save")
+    @Operation(summary = "Remove a post from your saved", description = "Idempotent: succeeds even if the post was not saved")
+    @ApiResponse(responseCode = "404", description = "Post not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<PostSaveStateDto> unsavePost(
+            @PathVariable UUID postId,
+            @Parameter(hidden = true) @CurrentUser UUID userId
+    ) {
+        return ResponseEntity.ok(postSaveService.unsave(postId, userId));
     }
 
     @GetMapping("/{postId}/likes")
