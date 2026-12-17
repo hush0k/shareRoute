@@ -65,5 +65,4 @@ media:
     full-max-size: 1920      # Full HD, px по длинной стороне
     full-quality: 0.82
     max-pixels: 25000000     # защита от decompression bomb / OOM (25 МП ≈ 100 МБ в памяти)
-    native-formats-enabled: ${MEDIA_NATIVE_FORMATS:true}  # HEIC/AVIF/WebP через libheif/libwebp; false = аварийно отключить
     max-concurrent: 1        # сколько фото одновременно сжимается

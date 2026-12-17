@@ -16,7 +16,6 @@
 
     <properties>
         <java.version>25</java.version>
-        <nightmonkeys.version>1.1.0</nightmonkeys.version>
         <spring-modulith.version>2.1.0</spring-modulith.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <jjwt.version>0.13.0</jjwt.version>
@@ -26,19 +25,6 @@
     </properties>
 
     <dependencies>
-        <!-- ImageIO plugins for HEIC/HEIF + AVIF and WebP (JDK 22+ foreign linker; need native libheif / libwebp) -->
-        <dependency>
-            <groupId>com.github.gotson.nightmonkeys</groupId>
-            <artifactId>imageio-heif</artifactId>
-            <version>${nightmonkeys.version}</version>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.github.gotson.nightmonkeys</groupId>
-            <artifactId>imageio-webp</artifactId>
-            <version>${nightmonkeys.version}</version>
-            <scope>runtime</scope>
-        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>

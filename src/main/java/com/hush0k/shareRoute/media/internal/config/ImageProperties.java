@@ -9,7 +9,6 @@ public record ImageProperties(
         int fullMaxSize,
         double fullQuality,
         long maxPixels,
-        boolean nativeFormatsEnabled,
         int maxConcurrent
 ) {
 }

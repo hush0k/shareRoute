@@ -40,7 +40,7 @@ public class ImageCompressor {
     }
 
     public Compressed compress(byte[] source, ImageFolder folder) {
-        rejectNativeFormatsIfDisabled(source);
+        rejectUnsupportedFormats(source);
         int longSide = checkDimensions(source);
         int fullMax = pick(folder.fullMaxSize(), props.fullMaxSize());
         int thumbMax = pick(folder.thumbMaxSize(), props.thumbMaxSize());
@@ -94,12 +94,11 @@ public class ImageCompressor {
         return out.toByteArray();
     }
 
-    /** Аварийный выключатель нативных декодеров (libheif/libwebp): media.image.native-formats-enabled=false. */
-    private void rejectNativeFormatsIfDisabled(byte[] s) {
-        if (props.nativeFormatsEnabled() || !isNativeFormat(s)) {
-            return;
+    /** HEIC/AVIF/WebP конвертирует клиент: нативные декодеры на сервере не используются. */
+    private static void rejectUnsupportedFormats(byte[] s) {
+        if (isNativeFormat(s)) {
+            throw new InvalidImageException("HEIC, AVIF and WebP are not supported, please send JPEG or PNG");
         }
-        throw new InvalidImageException("HEIC, AVIF and WebP are temporarily not supported, please use JPEG or PNG");
     }
 
     private static boolean isNativeFormat(byte[] s) {
@@ -119,7 +118,7 @@ public class ImageCompressor {
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(source))) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext()) {
-                throw new InvalidImageException("unsupported format (use JPEG, PNG, GIF, BMP, WebP, HEIC or AVIF)");
+                throw new InvalidImageException("unsupported format (use JPEG, PNG, GIF or BMP)");
             }
             ImageReader reader = readers.next();
             try {
