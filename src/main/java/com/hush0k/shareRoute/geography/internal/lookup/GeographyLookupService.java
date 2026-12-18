@@ -1,6 +1,9 @@
 package com.hush0k.shareRoute.geography.internal.lookup;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.hush0k.shareRoute.geography.GeographyLookupPort;
 import com.hush0k.shareRoute.geography.internal.city.domain.City;
@@ -51,6 +54,19 @@ public class GeographyLookupService implements GeographyLookupPort {
             throw new CityCountryMismatchException(cityId, countryId);
         }
         return cityCountryId;
+    }
+
+    @Override
+    public Map<UUID, String> isoCodesByCountryIds(Collection<UUID> countryIds) {
+        return countryRepository.findAllById(countryIds).stream()
+                .filter(c -> c.getIsoCode() != null)
+                .collect(Collectors.toMap(c -> c.getId(), c -> c.getIsoCode()));
+    }
+
+    @Override
+    public Map<UUID, UUID> countryIdsByCityIds(Collection<UUID> cityIds) {
+        return cityRepository.findAllById(cityIds).stream()
+                .collect(Collectors.toMap(c -> c.getId(), c -> c.getCountry().getId()));
     }
 
     @Override

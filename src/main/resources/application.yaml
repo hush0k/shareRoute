@@ -66,3 +66,13 @@ media:
     full-quality: 0.82
     max-pixels: 25000000     # защита от decompression bomb / OOM (25 МП ≈ 100 МБ в памяти)
     max-concurrent: 1        # сколько фото одновременно сжимается
+
+# Ежегодная индексация цен маршрутов по инфляции (World Bank, FP.CPI.TOTL.ZG)
+route:
+  inflation:
+    enabled: ${INFLATION_ENABLED:true}
+    cron: "0 0 2 10 3 *"         # 10 марта, 02:00
+    zone: Asia/Almaty
+    batch-size: 20               # маршрутов за один проход
+    batch-pause-ms: 1000         # пауза между проходами, чтобы не нагружать БД
+    base-url: https://api.worldbank.org/v2

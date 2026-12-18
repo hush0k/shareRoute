@@ -49,4 +49,10 @@ public interface RouteRepository extends JpaRepository<Route, UUID> {
 
     @Query("select r.cityId, count(r) from Route r where r.status = com.hush0k.shareRoute.common.enums.PublicationStatus.PUBLISHED and r.cityId in :ids group by r.cityId")
     List<Object[]> countByCityIds(@Param("ids") Collection<UUID> ids);
+
+    @Query("select r from Route r where r.pricesIndexedYear < :year and r.id > :afterId order by r.id")
+    List<Route> findNotIndexedUpTo(@Param("year") int year, @Param("afterId") UUID afterId, Pageable pageable);
+
+    @Query("select count(r) from Route r where r.pricesIndexedYear < :year")
+    long countNotIndexedUpTo(@Param("year") int year);
 }

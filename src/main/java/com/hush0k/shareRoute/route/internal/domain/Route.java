@@ -11,6 +11,7 @@ import org.locationtech.jts.geom.LineString;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Year;
 import java.util.UUID;
 
 @Entity
@@ -69,6 +70,10 @@ public class Route {
     @Column(name = "description")
     private String description;
 
+    /** Year up to which the prices were adjusted for inflation (see RoutePriceIndexationService). */
+    @Column(name = "prices_indexed_year", nullable = false)
+    private Integer pricesIndexedYear;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -79,6 +84,9 @@ public class Route {
     void prePersist() {
         createdAt = Instant.now();
         updatedAt = createdAt;
+        if (pricesIndexedYear == null) {
+            pricesIndexedYear = Year.now().getValue();
+        }
     }
 
     @PreUpdate
