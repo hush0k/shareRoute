@@ -1,16 +1,14 @@
 package com.hush0k.shareRoute.route.internal.inflation;
 
-import java.util.Optional;
+import java.util.Map;
 
 public interface InflationRateProvider {
 
     /**
-     * Annual consumer price inflation of the country, in percent.
-     * If the value for {@code year} is not published yet, the latest earlier value is used.
+     * Published annual consumer price inflation of the country, in percent, by year (years without a value are absent).
      *
      * @param isoCode ISO 3166-1 alpha-2 country code
-     * @return empty if the country has no data at all
      * @throws RuntimeException if the data source is unreachable
      */
-    Optional<Double> annualInflationPercent(String isoCode, int year);
+    Map<Integer, Double> annualInflationByYear(String isoCode);
 }

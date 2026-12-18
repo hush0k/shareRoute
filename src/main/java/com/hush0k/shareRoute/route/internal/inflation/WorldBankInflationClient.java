@@ -1,69 +1,83 @@
 package com.hush0k.shareRoute.route.internal.inflation;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
+import java.time.Year;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.TreeMap;
 
 /** World Bank indicator FP.CPI.TOTL.ZG: inflation, consumer prices (annual %). */
+@Slf4j
 @Component
 class WorldBankInflationClient implements InflationRateProvider {
 
     private static final String INDICATOR = "FP.CPI.TOTL.ZG";
-    /** How many years back we look when the requested year is not published yet. */
-    private static final int LOOKBACK_YEARS = 5;
+    private static final int ATTEMPTS = 3;
 
     private final RestClient restClient;
 
     WorldBankInflationClient(InflationProperties properties) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(5));
-        factory.setReadTimeout(Duration.ofSeconds(15));
+        factory.setConnectTimeout(Duration.ofSeconds(10));
+        factory.setReadTimeout(Duration.ofSeconds(30)); // the World Bank API is sometimes slow
         this.restClient = RestClient.builder()
                 .baseUrl(properties.baseUrl())
                 .requestFactory(factory)
                 .build();
     }
 
+    /** One request returns the whole series of the country; failed requests are retried. */
     @Override
-    public Optional<Double> annualInflationPercent(String isoCode, int year) {
-        List<Object> body = restClient.get()
-                .uri("/country/{iso}/indicator/{indicator}?format=json&date={from}:{to}&per_page=20",
-                        isoCode, INDICATOR, year - LOOKBACK_YEARS, year)
-                .retrieve()
-                .body(new ParameterizedTypeReference<>() {});
-        return latestValue(body, year);
+    public Map<Integer, Double> annualInflationByYear(String isoCode) {
+        RuntimeException last = null;
+        for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
+            try {
+                List<Object> body = restClient.get()
+                        .uri("/country/{iso}/indicator/{indicator}?format=json&per_page=100&date=1960:{to}",
+                                isoCode, INDICATOR, Year.now().getValue())
+                        .retrieve()
+                        .body(new ParameterizedTypeReference<>() {});
+                return parseSeries(body);
+            } catch (RuntimeException e) {
+                last = e;
+                log.warn("World Bank request for {} failed (attempt {}/{}): {}", isoCode, attempt, ATTEMPTS, e.getMessage());
+                if (attempt < ATTEMPTS) {
+                    try {
+                        Thread.sleep(2000L * attempt);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        throw e;
+                    }
+                }
+            }
+        }
+        throw last;
     }
 
     /** Response shape: [ {paging meta}, [ {"date": "2024", "value": 4.2}, ... ] ]; the data is null when nothing matched. */
-    static Optional<Double> latestValue(List<Object> body, int maxYear) {
+    static Map<Integer, Double> parseSeries(List<Object> body) {
+        Map<Integer, Double> series = new TreeMap<>();
         if (body == null || body.size() < 2 || !(body.get(1) instanceof List<?> rows)) {
-            return Optional.empty();
+            return series;
         }
-        int bestYear = Integer.MIN_VALUE;
-        Double best = null;
         for (Object row : rows) {
             if (!(row instanceof Map<?, ?> entry)
                     || !(entry.get("value") instanceof Number value)
                     || !(entry.get("date") instanceof String date)) {
                 continue;
             }
-            int rowYear;
             try {
-                rowYear = Integer.parseInt(date);
-            } catch (NumberFormatException e) {
-                continue;
-            }
-            if (rowYear <= maxYear && rowYear > bestYear) {
-                bestYear = rowYear;
-                best = value.doubleValue();
+                series.put(Integer.parseInt(date), value.doubleValue());
+            } catch (NumberFormatException ignored) {
+                // not a year
             }
         }
-        return Optional.ofNullable(best);
+        return series;
     }
 }
