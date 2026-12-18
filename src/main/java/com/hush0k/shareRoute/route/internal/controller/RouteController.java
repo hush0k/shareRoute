@@ -9,6 +9,8 @@ import com.hush0k.shareRoute.route.internal.dto.response.RouteResponseDto;
 import com.hush0k.shareRoute.auth.AuthenticatedUser;
 import com.hush0k.shareRoute.route.internal.dto.request.RouteRatingRequestDto;
 import com.hush0k.shareRoute.route.internal.dto.response.RouteRatingDto;
+import com.hush0k.shareRoute.route.internal.dto.response.RouteTotalCostDto;
+import com.hush0k.shareRoute.route.internal.service.RouteCostService;
 import com.hush0k.shareRoute.route.internal.service.RouteOfflineService;
 import com.hush0k.shareRoute.route.internal.service.RouteRatingService;
 import com.hush0k.shareRoute.route.internal.dto.response.RouteOfflinePackageDto;
@@ -37,6 +39,7 @@ public class RouteController {
     private final RouteService routeService;
     private final RouteRatingService routeRatingService;
     private final RouteOfflineService routeOfflineService;
+    private final RouteCostService routeCostService;
 
     @PostMapping
     @Operation(summary = "Create a route")
@@ -53,6 +56,15 @@ public class RouteController {
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     public ResponseEntity<RouteResponseDto> getRoute(@PathVariable UUID routeId) {
         return ResponseEntity.ok(routeService.getRoute(routeId, viewerId()));
+    }
+
+    @GetMapping("/{routeId}/total-cost")
+    @Operation(summary = "Total cost of a route",
+            description = "Sum of the prices of all points (apartments, food, transportation, tickets, other), per kind and in total. Currencies are not distinguished.")
+    @ApiResponse(responseCode = "404", description = "Route not found",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    public ResponseEntity<RouteTotalCostDto> getTotalCost(@PathVariable UUID routeId) {
+        return ResponseEntity.ok(routeCostService.getTotalCost(routeId));
     }
 
     @GetMapping("/{routeId}/offline")

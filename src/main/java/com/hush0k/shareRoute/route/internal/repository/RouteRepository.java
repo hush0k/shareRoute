@@ -55,4 +55,15 @@ public interface RouteRepository extends JpaRepository<Route, UUID> {
 
     @Query("select count(r) from Route r where r.pricesIndexedYear < :year")
     long countNotIndexedUpTo(@Param("year") int year);
+
+    /** One row: sums of apartments, food, transportation, tickets (total_price) and other prices of the route. */
+    @Query(value = """
+            select
+              (select coalesce(sum(price), 0) from route.apartment where route_id = :routeId),
+              (select coalesce(sum(price), 0) from route.food where route_id = :routeId),
+              (select coalesce(sum(price), 0) from route.transportation where route_id = :routeId),
+              (select coalesce(sum(coalesce(total_price, price)), 0) from route.ticket where route_id = :routeId),
+              (select coalesce(sum(price), 0) from route.other where route_id = :routeId)
+            """, nativeQuery = true)
+    List<Object[]> sumPricesByKind(@Param("routeId") UUID routeId);
 }
