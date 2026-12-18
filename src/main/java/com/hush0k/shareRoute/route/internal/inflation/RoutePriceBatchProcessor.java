@@ -2,6 +2,7 @@ package com.hush0k.shareRoute.route.internal.inflation;
 
 import com.hush0k.shareRoute.geography.GeographyLookupPort;
 import com.hush0k.shareRoute.route.internal.domain.Route;
+import com.hush0k.shareRoute.route.internal.exception.RouteNotFoundException;
 import com.hush0k.shareRoute.route.internal.repository.RouteRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -79,10 +80,59 @@ class RoutePriceBatchProcessor {
         return new BatchResult(routes.getLast().getId(), routes.size(), updated, skipped, failed);
     }
 
-    /** Compounded factor over every year after {@code indexedYear} up to {@code targetYear}; empty if any year has no data. */
-    private Optional<BigDecimal> factor(String iso, int indexedYear, int targetYear, InflationRateCache rates) {
+    /**
+     * Test helper: moves the prices of one route to the price level of {@code year}, forward or backward,
+     * and records {@code year} as the route's indexed year.
+     *
+     * @throws RouteNotFoundException   no such route
+     * @throws IllegalArgumentException the route has no region or there is no inflation data for it
+     */
+    @Transactional
+    ReindexResult reindex(UUID routeId, int year, InflationRateCache rates) {
+        Route route = routeRepository.findById(routeId).orElseThrow(() -> new RouteNotFoundException(routeId));
+
+        UUID countryId = route.getCountryId();
+        if (countryId == null && route.getCityId() != null) {
+            countryId = geographyLookupPort.countryIdsByCityIds(Set.of(route.getCityId())).get(route.getCityId());
+        }
+        String iso = countryId == null ? null : geographyLookupPort.isoCodesByCountryIds(Set.of(countryId)).get(countryId);
+        if (iso == null) {
+            throw new IllegalArgumentException("The route has no country or city, so there is no region to take inflation from");
+        }
+
+        int fromYear = route.getPricesIndexedYear();
+        BigDecimal factor = factor(iso, fromYear, year, rates)
+                .orElseThrow(() -> new IllegalArgumentException("No inflation data available for " + iso + " between " + Math.min(fromYear, year) + " and " + Math.max(fromYear, year)));
+
+        BigDecimal before = totalCost(routeId);
+        priceRepository.scaleApartments(routeId, factor);
+        priceRepository.scaleFood(routeId, factor);
+        priceRepository.scaleTransportation(routeId, factor);
+        priceRepository.scaleOther(routeId, factor);
+        priceRepository.scaleTickets(routeId, factor);
+        priceRepository.markIndexed(routeId, year);
+        return new ReindexResult(routeId, iso, fromYear, year, factor, before, totalCost(routeId));
+    }
+
+    private BigDecimal totalCost(UUID routeId) {
+        Object[] row = routeRepository.sumPricesByKind(routeId).getFirst();
+        BigDecimal total = BigDecimal.ZERO;
+        for (Object part : row) {
+            total = total.add((BigDecimal) part);
+        }
+        return total;
+    }
+
+    /**
+     * Factor that moves prices from {@code fromYear} to {@code toYear}. Forward it is the compounded inflation of every
+     * year after {@code fromYear} up to {@code toYear}; backward it is the inverse of the inflation of the years
+     * after {@code toYear} up to {@code fromYear}. Empty if any needed year has no data.
+     */
+    private Optional<BigDecimal> factor(String iso, int fromYear, int toYear, InflationRateCache rates) {
+        int low = Math.min(fromYear, toYear);
+        int high = Math.max(fromYear, toYear);
         BigDecimal factor = BigDecimal.ONE;
-        for (int year = indexedYear + 1; year <= targetYear; year++) {
+        for (int year = low + 1; year <= high; year++) {
             Optional<Double> rate = rates.get(iso, year);
             if (rate.isEmpty()) {
                 return Optional.empty();
@@ -93,7 +143,7 @@ class RoutePriceBatchProcessor {
             }
             factor = factor.multiply(step, MathContext.DECIMAL64);
         }
-        return Optional.of(factor);
+        return Optional.of(toYear < fromYear ? BigDecimal.ONE.divide(factor, MathContext.DECIMAL64) : factor);
     }
 
     private static UUID countryOf(Route route, Map<UUID, UUID> countryByCity) {

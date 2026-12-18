@@ -73,6 +73,14 @@ public class RoutePriceIndexationService {
         runLocked(targetYear, token, started);
     }
 
+    /**
+     * Test helper: moves the prices of one route to the level of {@code year} right away, in the caller's thread.
+     * Going back in time divides by the inflation of the years in between.
+     */
+    public ReindexResult reindexRoute(UUID routeId, int year) {
+        return batchProcessor.reindex(routeId, year, new InflationRateCache(rateProvider));
+    }
+
     public Optional<RunStatus> lastRun() {
         return Optional.ofNullable(lastRun.get());
     }
