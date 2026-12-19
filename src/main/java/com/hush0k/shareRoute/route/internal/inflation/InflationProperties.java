@@ -10,6 +10,7 @@ public record InflationProperties(
         @DefaultValue("Asia/Almaty") String zone,
         @DefaultValue("20") int batchSize,
         @DefaultValue("1000") long batchPauseMs,
-        @DefaultValue("https://api.worldbank.org/v2") String baseUrl
+        @DefaultValue("https://api.worldbank.org/v2") String baseUrl,
+        @DefaultValue("2015") int historyFromYear
 ) {
 }

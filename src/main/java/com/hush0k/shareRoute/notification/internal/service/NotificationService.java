@@ -132,6 +132,13 @@ public class NotificationService {
         notificationRepository.save(n);
     }
 
+    /** Marks several of the user's notifications as read at once; foreign or unknown ids are ignored. */
+    @Transactional
+    public void markRead(Collection<UUID> ids, UUID userId) {
+        if (ids == null || ids.isEmpty()) return;
+        notificationRepository.markRead(userId, ids);
+    }
+
     @Transactional
     public void markAllRead(UUID userId) {
         notificationRepository.markAllRead(userId);

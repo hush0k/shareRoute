@@ -5,6 +5,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
 import java.time.Year;
@@ -21,11 +22,13 @@ class WorldBankInflationClient implements InflationRateProvider {
     private static final int ATTEMPTS = 3;
 
     private final RestClient restClient;
+    private final int historyFromYear;
 
     WorldBankInflationClient(InflationProperties properties) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(30)); // the World Bank API is sometimes slow
+        this.historyFromYear = properties.historyFromYear();
         this.restClient = RestClient.builder()
                 .baseUrl(properties.baseUrl())
                 .requestFactory(factory)
@@ -39,20 +42,22 @@ class WorldBankInflationClient implements InflationRateProvider {
         for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {
             try {
                 List<Object> body = restClient.get()
-                        .uri("/country/{iso}/indicator/{indicator}?format=json&per_page=100&date=1960:{to}",
-                                isoCode, INDICATOR, Year.now().getValue())
+                        .uri("/country/{iso}/indicator/{indicator}?format=json&per_page=50&date={from}:{to}",
+                                isoCode, INDICATOR, historyFromYear, Year.now().getValue())
                         .retrieve()
                         .body(new ParameterizedTypeReference<>() {});
                 return parseSeries(body);
             } catch (RuntimeException e) {
-                last = e;
-                log.warn("World Bank request for {} failed (attempt {}/{}): {}", isoCode, attempt, ATTEMPTS, e.getMessage());
+                // an error page of the World Bank is a whole HTML document: keep only the status in logs
+                String reason = e instanceof RestClientResponseException r ? "HTTP " + r.getStatusCode().value() : e.getMessage();
+                last = new IllegalStateException("World Bank request failed: " + reason, e);
+                log.warn("World Bank request for {} failed (attempt {}/{}): {}", isoCode, attempt, ATTEMPTS, reason);
                 if (attempt < ATTEMPTS) {
                     try {
                         Thread.sleep(2000L * attempt);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        throw e;
+                        throw last;
                     }
                 }
             }

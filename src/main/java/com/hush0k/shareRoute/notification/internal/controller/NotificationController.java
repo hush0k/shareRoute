@@ -77,6 +77,17 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/read")
+    @Operation(summary = "Mark several notifications as read",
+            description = "Body: {\"ids\": [...]}. Call it with the ids that were shown on screen. Unknown ids are ignored.")
+    public ResponseEntity<Void> markManyRead(@RequestBody MarkReadRequest body,
+                                             @Parameter(hidden = true) @CurrentUser UUID userId) {
+        notificationService.markRead(body.ids(), userId);
+        return ResponseEntity.noContent().build();
+    }
+
+    public record MarkReadRequest(List<UUID> ids) {}
+
     @PostMapping("/read-all")
     @Operation(summary = "Mark all your notifications as read")
     public ResponseEntity<Void> markAllRead(@Parameter(hidden = true) @CurrentUser UUID userId) {
