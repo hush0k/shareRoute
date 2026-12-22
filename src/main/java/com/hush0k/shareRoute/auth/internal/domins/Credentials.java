@@ -31,10 +31,10 @@ public class Credentials {
     @Column(name = "hashed_password")
     private String hashedPassword;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "google_sub")
     private String googleSub;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "role")
     @Builder.Default
     private Role role = Role.USER;
