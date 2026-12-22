@@ -56,9 +56,10 @@ public class AuthService {
     private final LoginAttemptService loginAttemptService;
     private final TokenBlacklistService blacklistService;
     private final MeterRegistry meterRegistry;
+    private final GoogleIdTokenService googleIdTokenService;
 
     private static final List<String> AUTH_EVENTS =
-            List.of("registered", "login_success", "login_failed", "login_blocked", "logout");
+            List.of("registered", "login_success", "login_failed", "login_blocked", "logout", "google_login");
 
     @PostConstruct
     void registerCounters() {
@@ -125,7 +126,8 @@ public class AuthService {
             throw new InvalidCredentialsExceptions();
         }
 
-        if (!passwordEncoder.matches(dto.password(), userDetails.getPassword())) {
+        if (userDetails.getPassword() == null
+                || !passwordEncoder.matches(dto.password(), userDetails.getPassword())) {
             loginAttemptService.registerFailure(dto.username());
             logAttempt(userDetails.getUserId(),  ipAddress, false);
             count("login_failed");
@@ -135,23 +137,80 @@ public class AuthService {
         Credentials userCredentials = credentialsRepository.findByUserId(userDetails.getUserId())
                 .orElseThrow(InvalidCredentialsExceptions::new);
 
-        String accessToken = jwtService.generateAccessToken(userCredentials.getUserId(), userCredentials.getRole());
-        String refreshToken = jwtService.generateRefreshToken(userCredentials.getUserId());
-
-        RefreshToken refreshTokenEntity = RefreshToken.builder()
-                .userId(userDetails.getUserId())
-                .tokenHash(hashToken(refreshToken))
-                .expiresAt(jwtService.extractExpiration(refreshToken))
-                .isRevoked(false)
-                .build();
-        refreshRepository.save(refreshTokenEntity);
+        TokenResponseDto tokens = issueTokens(userCredentials);
 
         loginAttemptService.registerSuccess(dto.username());
         logAttempt(userDetails.getUserId(), ipAddress, true);
         count("login_success");
 
-        return new TokenResponseDto(accessToken, refreshToken);
+        return tokens;
 
+    }
+
+    public TokenResponseDto loginWithGoogle(String idToken, String languageCode, String ipAddress) {
+        GoogleIdTokenService.GoogleProfile profile = googleIdTokenService.verify(idToken);
+
+        Credentials credentials = credentialsRepository.findByGoogleSub(profile.sub())
+                .orElseGet(() -> linkOrCreateGoogleUser(profile, languageCode));
+
+        if (Boolean.TRUE.equals(credentials.getIsBlocked())) {
+            logAttempt(credentials.getUserId(), ipAddress, false);
+            count("login_blocked");
+            throw new InvalidCredentialsExceptions();
+        }
+
+        TokenResponseDto tokens = issueTokens(credentials);
+        logAttempt(credentials.getUserId(), ipAddress, true);
+        count("login_success");
+        count("google_login");
+        return tokens;
+    }
+
+    // Google verified the email, so an existing account with the same email is linked, not duplicated.
+    private Credentials linkOrCreateGoogleUser(GoogleIdTokenService.GoogleProfile profile, String languageCode) {
+        Credentials existing = credentialsRepository.findByEmail(profile.email()).orElse(null);
+        if (existing != null) {
+            existing.setGoogleSub(profile.sub());
+            existing.setIsEmailVerified(true);
+            return credentialsRepository.save(existing);
+        }
+
+        UUID userId = UUID.randomUUID();
+        Credentials created = credentialsRepository.save(Credentials.builder()
+                .userId(userId)
+                .email(profile.email())
+                .googleSub(profile.sub())
+                .isEmailVerified(true)
+                .build());
+
+        eventPublisher.publishEvent(new UserRegisteredEvent(
+                userId,
+                profile.email(),
+                languageCode,
+                null,
+                blankToNull(profile.givenName()),
+                blankToNull(profile.familyName()),
+                null,
+                null,
+                null,
+                null
+        ));
+        count("registered");
+        return created;
+    }
+
+    private TokenResponseDto issueTokens(Credentials credentials) {
+        String accessToken = jwtService.generateAccessToken(credentials.getUserId(), credentials.getRole());
+        String refreshToken = jwtService.generateRefreshToken(credentials.getUserId());
+
+        refreshRepository.save(RefreshToken.builder()
+                .userId(credentials.getUserId())
+                .tokenHash(hashToken(refreshToken))
+                .expiresAt(jwtService.extractExpiration(refreshToken))
+                .isRevoked(false)
+                .build());
+
+        return new TokenResponseDto(accessToken, refreshToken);
     }
 
     public TokenResponseDto getAccessTokenByRefreshToken(String refreshToken) {

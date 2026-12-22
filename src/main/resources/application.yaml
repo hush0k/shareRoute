@@ -44,6 +44,10 @@ jwt:
   access-expiration-ms: ${JWT_ACCESS_EXPIRATION}
   refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION}
 
+# Вход через Google: ID-токен проверяется на сервере, audience должен совпадать с одним из client id
+google:
+  client-ids: ${GOOGLE_CLIENT_IDS:}   # через запятую: web, android, ios
+
 logging:
   level:
     root: WARN

@@ -1,5 +1,6 @@
 package com.hush0k.shareRoute.auth.internal.controller;
 
+import com.hush0k.shareRoute.auth.internal.dto.request.GoogleLoginDto;
 import com.hush0k.shareRoute.auth.internal.dto.request.LoginDataDto;
 import com.hush0k.shareRoute.auth.internal.dto.request.RefreshTokenRequestDto;
 import com.hush0k.shareRoute.auth.internal.dto.request.RegisterDataDto;
@@ -38,6 +39,15 @@ public class AuthController {
             HttpServletRequest request) {
         String ipAddress = IpAddressResolver.resolve(request);
         return ResponseEntity.ok(authService.login(dto, locale.getLanguage(), ipAddress));
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<TokenResponseDto> loginWithGoogle(
+            @Valid @RequestBody GoogleLoginDto dto,
+            Locale locale,
+            HttpServletRequest request) {
+        String ipAddress = IpAddressResolver.resolve(request);
+        return ResponseEntity.ok(authService.loginWithGoogle(dto.idToken(), locale.getLanguage(), ipAddress));
     }
 
     @PostMapping("/refresh")

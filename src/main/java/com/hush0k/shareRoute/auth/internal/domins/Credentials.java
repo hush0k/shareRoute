@@ -32,6 +32,9 @@ public class Credentials {
     private String hashedPassword;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "google_sub")
+    private String googleSub;
+
     @Column(name = "role")
     @Builder.Default
     private Role role = Role.USER;
