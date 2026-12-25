@@ -3,6 +3,7 @@ package com.hush0k.shareRoute.companion.internal.service;
 import com.hush0k.shareRoute.companion.internal.dto.response.JoinRequestResponseDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -46,6 +47,7 @@ public class CompanionNotificationService {
         return emitter;
     }
 
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onJoinRequest(JoinRequestCreatedEvent event) {
         List<SseEmitter> list = subscribers.get(event.tripOwnerId());

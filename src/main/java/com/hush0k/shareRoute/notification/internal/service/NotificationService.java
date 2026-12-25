@@ -15,6 +15,7 @@ import com.hush0k.shareRoute.user.UserBriefDto;
 import com.hush0k.shareRoute.user.UserLookupPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -48,6 +49,7 @@ public class NotificationService {
      * Runs after the originating transaction committed, in its own transaction: a notification problem can never
      * fail (or roll back) the action that caused it, and nobody is notified about an action that was rolled back.
      */
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onEvent(UserNotificationEvent event) {

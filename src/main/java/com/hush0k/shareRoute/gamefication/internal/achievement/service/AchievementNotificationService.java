@@ -8,6 +8,7 @@ import com.hush0k.shareRoute.gamefication.internal.achievement.repository.Achiev
 import com.hush0k.shareRoute.gamefication.internal.achievement.repository.UserAchievementRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,6 +59,7 @@ public class AchievementNotificationService {
         return emitter;
     }
 
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onUnlocked(AchievementUnlockedEvent event) {

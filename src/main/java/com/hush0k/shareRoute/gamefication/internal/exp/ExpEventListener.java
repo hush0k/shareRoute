@@ -9,6 +9,7 @@ import com.hush0k.shareRoute.user.UserExpPort;
 import com.hush0k.shareRoute.user.UserLookupPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +33,7 @@ public class ExpEventListener {
     private final RankRepository rankRepository;
     private final org.springframework.context.ApplicationEventPublisher events;
 
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onExpEvent(ExpEvent event) {
